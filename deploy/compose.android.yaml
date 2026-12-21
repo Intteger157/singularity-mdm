@@ -1,0 +1,25 @@
+# These one-shot jobs never run as part of the serving stack.
+services:
+  android-build:
+    image: &sdk ghcr.io/cirruslabs/android-sdk:35@sha256:c724009e305b4607157287624033ab97f319af44c244bfc9f73b6293f3bb01b9
+    platform: linux/amd64
+    environment:
+      MDM_BASE_URL: ${GO_ANDROID_BASE_URL:?Set GO_ANDROID_BASE_URL}
+      GRADLE_USER_HOME: /tmp/gradle
+      HOME: /tmp
+    volumes:
+      - ./android/build.sh:/build.sh:ro
+      - ./volumes/android-build/out:/out
+    entrypoint: ["bash", "/build.sh"]
+
+  android-sign:
+    image: *sdk
+    platform: linux/amd64
+    network_mode: none
+    environment:
+      HOME: /tmp
+    volumes:
+      - ./android/sign.sh:/sign.sh:ro
+      - ./volumes/android-build/out:/input:ro
+      - ./volumes/android-private:/private
+    entrypoint: ["bash", "/sign.sh"]

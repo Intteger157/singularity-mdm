@@ -1,99 +1,89 @@
-<p align="center">
-  <img src="frontend-v2/public/logo.svg" width="92" height="92" alt="">
-</p>
+<p align="center"><img src="frontend-v2/public/logo.svg" width="92" alt=""></p>
 <h1 align="center">Singularity MDM</h1>
-<p align="center"><strong>Управление Android и Windows на своём сервере</strong></p>
+<p align="center"><strong>Self-hosted device management for Android and Windows</strong></p>
 <p align="center">
-  <a href="#start">Быстрый старт</a> ·
-  <a href="#devices">Первое устройство</a> ·
-  <a href="https://github.com/Intteger157/singularity-mdm-agent-windows">Windows-агент</a> ·
-  <a href="deploy/README.md">Развёртывание</a>
+  <a href="#start">Quick start</a> ·
+  <a href="deploy/README.md#network">HTTPS &amp; nginx</a> ·
+  <a href="#devices">First device</a> ·
+  <a href="https://github.com/Intteger157/singularity-mdm-agent-android">Android agent</a> ·
+  <a href="https://github.com/Intteger157/singularity-mdm-agent-windows">Windows agent</a>
 </p>
 
-В одной веб-консоли можно зарегистрировать устройство, назначить ему конфигурацию, установить приложения и проверить результат по журналу команд. Сервер на Go обслуживает обе платформы. Для запуска достаточно Docker Compose.
+Enroll devices, assign policies, distribute software and check the results in one web console. A single Go service manages both platforms and stores their inventory and configuration in PostgreSQL.
 
 | | Android | Windows |
-|---|---|---|
-| **Регистрация** | QR-код и совместимый лаунчер | Autopilot или установщик MSI |
-| **Настройка** | Режим киоска, рабочий стол, приложения и файлы | Политики, реестр, приложения и файлы |
-| **Поддержка** | Инвентаризация, журналы и интеграция с aPuppet | Инвентаризация, терминал, процессы и файловый менеджер |
+| --- | --- | --- |
+| **Enrollment** | QR provisioning with a signed launcher | Autopilot or an enrollment MSI |
+| **Configuration** | Kiosk mode, home screen, apps and files | Policies, registry settings, apps and files |
+| **Support** | Inventory, logs and optional aPuppet integration | Inventory, terminal, processes and file explorer |
 
 <a id="start"></a>
-## Быстрый старт
+## Quick start
 
-Для нового локального стенда понадобятся **Docker Compose v2**, **Bash** и **OpenSSL**. Пример рассчитан на пустую PostgreSQL. Для переноса действующей установки сначала прочитайте [заметки по миграции](deploy/README.md#upgrade).
+For a **new installation** use a Linux x86-64 host with Docker Engine, Docker Compose v2 or later, Git, Bash and OpenSSL. Allow outbound HTTPS for images, source code and build dependencies. The installer prompts for a new administrator password (12–128 bytes).
 
 ```bash
 git clone https://github.com/Intteger157/singularity-mdm.git
 cd singularity-mdm/deploy
-bash init-env.sh
-docker compose build
-docker compose up -d --wait postgresql
+bash install.sh https://mdm.example.com
 ```
 
-Скрипт создаёт локальный `.env` со случайными ключами. Задайте пароль первого администратора длиной от 12 до 128 байт. При вводе символы скрыты.
+Replace `mdm.example.com` with the hostname your devices will use. For a **local demo**, run `bash install.sh` without an address and open [localhost:8080](http://localhost:8080). Choose the final hostname before enrolling devices. Existing installations have a [separate migration procedure](deploy/README.md#upgrade).
+
+The installer generates local secrets, builds the server and console, initializes PostgreSQL, and **builds and signs the Android APK**. It registers the APK as the main app for the **Default** configuration. The build jobs exit when they finish.
+
+| Running container | Role |
+| --- | --- |
+| `gateway` | nginx on `127.0.0.1:8080`, the only published port |
+| `frontend-v2` | React console |
+| `server-windows` | Go API for **both** Android and Windows |
+| `postgresql` | Device records, policies and jobs |
 
 ```bash
-read -rsp 'Пароль admin: ' HMDM_BOOTSTRAP_ADMIN_PASSWORD && echo
-export HMDM_BOOTSTRAP_ADMIN_PASSWORD
-docker compose run --rm -e HMDM_BOOTSTRAP_ADMIN_PASSWORD server-windows db-bootstrap
-unset HMDM_BOOTSTRAP_ADMIN_PASSWORD
+docker compose ps
+curl -fsS http://127.0.0.1:8080/rest/windows/health
 ```
 
-После успешной инициализации запустите остальные сервисы.
-
-```bash
-docker compose up -d --wait
-curl -fsS http://localhost:8080/rest/windows/health
-```
-
-Откройте **[localhost:8080](http://localhost:8080)** и войдите под именем `admin` с заданным паролем. Для повторного запуска достаточно `docker compose up -d` из каталога `deploy`.
+> [!IMPORTANT]
+> For real devices, finish [HTTPS setup with the host nginx template](deploy/README.md#network), then sign in as **admin** at your public address. Back up `deploy/.env` and `deploy/volumes/android-private/` securely. The signing key is required for future launcher updates.
 
 <a id="devices"></a>
-## Первое устройство
+## Enroll your first device
 
-Локальный стенд доступен только на этом компьютере. Перед регистрацией реального устройства задайте [доступный ему HTTPS-адрес](deploy/README.md#network).
+**Android** · Select the **Default** configuration, check the launcher and admin receiver, then open the enrollment QR code. Scan it during initial setup on a company-owned test device. The device downloads the signed APK from your server. [Build a custom launcher →](https://github.com/Intteger157/singularity-mdm-agent-android)
 
-**Windows** · Откройте раздел устройств Windows и нажмите **Добавить устройство**. Скопируйте команду в PowerShell в корне [репозитория агента](https://github.com/Intteger157/singularity-mdm-agent-windows). Для ручной установки используйте MSI регистрации. Для Autopilot загрузите EXE в раздел регистрации.
+**Windows** · Open **Devices → Windows → Add device**. Run the generated build command in PowerShell from the [Windows agent checkout](https://github.com/Intteger157/singularity-mdm-agent-windows). Use the enrollment MSI for a new PC or upload the EXE for Autopilot.
 
-**Android** · Загрузите подписанный APK совместимого лаунчера в каталог приложений. Назначьте его основным приложением конфигурации и сформируйте QR-код. Для Headwind Launcher укажите компонент `com.hmdm.launcher.AdminReceiver`. APK и ключи подписи поставляются отдельно.
+Check the device's last sync time, agent version and assigned configuration before rolling out policies.
 
-В карточке устройства проверьте время последней синхронизации, версию клиента и назначенную конфигурацию.
-
-## Как устроена платформа
+## Architecture
 
 ```mermaid
 flowchart LR
-    Browser[Браузер] --> N[nginx]
-    N --> UI[React · TypeScript]
-    Android[Android] --> N
-    Windows[Windows] --> N
-    N --> API[Go API]
+    Clients[Browsers and devices] -->|HTTPS| Host[Host nginx]
+    Host -->|127.0.0.1:8080| Gateway[Compose gateway]
+    Gateway --> UI[React console]
+    Gateway --> API[Go API]
     API --> DB[(PostgreSQL)]
-    API --> Files[Приложения и файлы]
-    API -.-> Broker[MQTT]
-    Broker -.-> Android
+    API --> Files[Apps and files]
+    API -.-> MQTT[Optional MQTT broker]
 ```
 
-| Каталог | Содержимое |
-|---|---|
-| [server-windows](server-windows) | Общий Go API, миграции PostgreSQL, фоновые задачи и тесты совместимости |
-| [frontend-v2](frontend-v2/README.md) | Консоль на React и Vite с русским и английским интерфейсом |
-| [deploy](deploy/README.md) | Docker Compose, nginx и опциональный брокер Mosquitto |
+[Deployment and backups](deploy/README.md) · [Console development](frontend-v2/README.md) · [API migration reference](deploy/ROUTE-MIGRATION.md)
 
-## Разработка
+## Development
 
-Для локальной сборки нужны Go из [go.mod](server-windows/go.mod) и Node.js 22.12+ с npm. Каждая команда запускается из корня проекта.
+Use the Go version in [go.mod](server-windows/go.mod) and Node.js 22.12+ with npm. From the repository root, run
 
 ```bash
 (cd server-windows && go test ./... && go build .)
 (cd frontend-v2 && npm ci && npm run build && npm run lint)
 ```
 
-Для интеграционных тестов задайте `HMDM_TEST_DATABASE_URL` в формате `host=… user=… dbname=…`. Используйте отдельную тестовую PostgreSQL. Тесты пересоздают свои схемы.
+Set `HMDM_TEST_DATABASE_URL` to a dedicated PostgreSQL database for integration tests. Tests recreate their own schemas.
 
-## Происхождение проекта
+## Credits
 
-Singularity MDM основан на [Headwind MDM](https://h-mdm.com). Серверный API перенесён с Java на Go с сохранением совместимости с клиентами и существующей схемой БД. [Реестр маршрутов](deploy/ROUTE-MIGRATION.md) описывает этапы переноса.
+Singularity MDM is based on [Headwind MDM](https://h-mdm.com). The Go backend implements the client APIs and supports the existing PostgreSQL schema.
 
-[Apache License 2.0](LICENSE) · [Уведомления об авторских правах](NOTICE)
+[Apache License 2.0](LICENSE) · [NOTICE](NOTICE)

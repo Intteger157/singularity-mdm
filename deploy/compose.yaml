@@ -9,7 +9,7 @@ services:
     volumes:
       - ./volumes/db:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${SQL_USER:-singularity} -d ${SQL_BASE:-singularity}"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U ${SQL_USER:-singularity} -d ${SQL_BASE:-singularity}"]
       interval: 5s
       timeout: 5s
       retries: 10

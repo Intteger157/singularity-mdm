@@ -60,7 +60,7 @@ func TestLegacyFinalRoutesOptIn(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, row := range strings.Split(string(registry), "\n") {
-		if !strings.Contains(row, "Заключительный этап за флагом") && !strings.Contains(row, "Устаревший API, используйте") {
+		if !strings.HasPrefix(row, "|") || !strings.Contains(row, "GO_LEGACY_FINAL_ENABLED") {
 			continue
 		}
 		columns := strings.Split(row, "|")

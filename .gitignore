@@ -43,3 +43,4 @@ local.properties
 *.tgz
 *.7z
 *.dmp
+/deploy/.install-lock/

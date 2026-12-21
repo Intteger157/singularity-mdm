@@ -1,15 +1,15 @@
 # Singularity MDM Console
 
-Консоль для Android и Windows на React, TypeScript и Vite. Для локальной работы используйте Node.js 22.12+ и npm.
+The React and TypeScript console manages Android and Windows devices. Use Node.js 22.12 or later and npm.
 
-## Демонстрация
+## Run a demo
 
-Из каталога `frontend-v2` выполните `npm ci` и `npm run dev`. Откройте адрес из вывода Vite. В демонстрационном режиме логин и пароль — `admin`. Пример данных живёт в браузере.
+From `frontend-v2`, run `npm ci` and `npm run dev`. Open the URL printed by Vite. In mock mode only, enter `admin` in both fields. Demo data stays in the browser.
 
-## Подключение к серверу
+## Use the Go API
 
-Скопируйте [пример](.env.example) в `.env.local`, задайте `VITE_USE_MOCK=false` и укажите адрес Go API в `VITE_BACKEND_URL` и `VITE_WINDOWS_BACKEND_URL`. Для локального [Compose](../deploy/compose.yaml) укажите в обеих переменных `http://localhost:8080`. Перезапустите Vite.
+Copy [.env.example](.env.example) to `.env.local`, set `VITE_USE_MOCK=false` and point both `VITE_BACKEND_URL` and `VITE_WINDOWS_BACKEND_URL` at the API. For a [local Compose deployment](../deploy/compose.yaml), use `http://localhost:8080`. Restart Vite.
 
-В сборке `npm run build` действуют настройки [.env.production](.env.production). Готовая консоль находится в `dist/`. Проверить код можно через `npm run lint`. Все значения с префиксом `VITE_` доступны браузеру.
+Run `npm run lint` to check the code. Run `npm run build` to produce `dist/` using [.env.production](.env.production). Every `VITE_` value is visible in the browser.
 
-[Документация платформы](../README.md)
+[Platform documentation](../README.md)
