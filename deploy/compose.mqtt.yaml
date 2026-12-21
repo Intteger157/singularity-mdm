@@ -1,0 +1,22 @@
+services:
+  server-windows:
+    depends_on:
+      android-mqtt:
+        condition: service_started
+    environment:
+      GO_ANDROID_MQTT_URL: tcp://android-mqtt:1883
+      GO_ANDROID_MQTT_USER: admin
+      GO_ANDROID_MQTT_PASSWORD: ${GO_ANDROID_MQTT_PASSWORD:?Set GO_ANDROID_MQTT_PASSWORD for the MQTT overlay}
+
+  android-mqtt:
+    build: ./mqtt
+    restart: unless-stopped
+    ports:
+      - "${GO_ANDROID_MQTT_BIND_HOST:-127.0.0.1}:${GO_ANDROID_MQTT_PORT:-31000}:1883"
+    volumes:
+      - type: bind
+        source: ${GO_ANDROID_MQTT_PASSWORD_FILE:-./volumes/mqtt/passwd}
+        target: /run/hmdm-mqtt/passwd
+        read_only: true
+        bind:
+          create_host_path: false

@@ -1,0 +1,5 @@
+*.exe
+**/*_test.go
+testdata
+.env*
+server-windows

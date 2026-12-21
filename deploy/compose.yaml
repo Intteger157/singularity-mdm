@@ -1,0 +1,153 @@
+services:
+  postgresql:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${SQL_USER:-singularity}
+      POSTGRES_PASSWORD: ${SQL_PASS:?Set SQL_PASS}
+      POSTGRES_DB: ${SQL_BASE:-singularity}
+    volumes:
+      - ./volumes/db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${SQL_USER:-singularity} -d ${SQL_BASE:-singularity}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  server-windows:
+    build:
+      context: ../server-windows
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgresql:
+        condition: service_healthy
+    expose:
+      - "8082"
+    environment:
+      DATABASE_URL: host=postgresql user=${SQL_USER:-singularity} password=${SQL_PASS:?Set SQL_PASS} dbname=${SQL_BASE:-singularity} port=5432 sslmode=disable
+      GO_MDM_STANDALONE: "true"
+      LEGACY_AGENT_TOKEN: ${LEGACY_AGENT_TOKEN:-}
+      ALLOW_LEGACY_AGENT_TOKENS: ${ALLOW_LEGACY_AGENT_TOKENS:-false}
+      ALLOW_SHARED_WINDOWS_ENROLLMENT_TOKEN: ${ALLOW_SHARED_WINDOWS_ENROLLMENT_TOKEN:-false}
+      WINDOWS_BITLOCKER_ESCROW_KEY: ${WINDOWS_BITLOCKER_ESCROW_KEY:-}
+      WINDOWS_AGENT_EXE_SHA256: ${WINDOWS_AGENT_EXE_SHA256:-}
+      LISTEN_ADDR: ":8082"
+      GIN_MODE: ${GIN_MODE:-release}
+      FILES_DIR: /opt/hmdm/files
+      APPS_UPLOAD_DIR: /opt/hmdm/files/apps
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
+      PUBLIC_PROTOCOL: ${PUBLIC_PROTOCOL:-https}
+      AUTOPILOT_ADMIN_USER: ${AUTOPILOT_ADMIN_USER:-Admin}
+      AUTOPILOT_ADMIN_PASS: ${AUTOPILOT_ADMIN_PASS:-}
+      ENROLLMENT_SECRET: ${ENROLLMENT_SECRET:-}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET}
+      GO_CONSOLE_LOGIN_ENABLED: "true"
+      GO_ANDROID_SYNC_ENABLED: "true"
+      GO_ANDROID_NOTIFICATION_POLLING_ENABLED: "true"
+      GO_ANDROID_LONG_POLLING_ENABLED: "true"
+      GO_ANDROID_POLLING_TIMEOUT_SECONDS: ${GO_ANDROID_POLLING_TIMEOUT_SECONDS:-60}
+      GO_ANDROID_LEGACY_CONTEXT_PATH: ${GO_ANDROID_LEGACY_CONTEXT_PATH:-}
+      GO_ANDROID_FILES_ENABLED: "true"
+      GO_ANDROID_FILES_DIR: /opt/hmdm/android-files
+      GO_ANDROID_PUBLIC_PLUGINS_ENABLED: "true"
+      GO_ANDROID_REMOTE_PUBLIC_ENABLED: "true"
+      GO_ANDROID_CONSOLE_PLUGINS_ENABLED: "true"
+      GO_LEGACY_CONSOLE_LOOKUPS_ENABLED: "true"
+      GO_LEGACY_CONSOLE_CATALOG_ENABLED: "true"
+      GO_LEGACY_CONSOLE_ADMIN_ENABLED: "true"
+      GO_LEGACY_TRANSITION_ENABLED: "true"
+      GO_LEGACY_FINAL_ENABLED: "true"
+      GO_LEGACY_MESSAGE_RECEIPT_ALLOWED_IPS: ${GO_LEGACY_MESSAGE_RECEIPT_ALLOWED_IPS:-}
+      GO_LEGACY_RSA_KEY_PATH: ${GO_LEGACY_RSA_KEY_PATH:-}
+      GO_LEGACY_UPDATE_CATALOG_DIR: ${GO_LEGACY_UPDATE_CATALOG_DIR:-}
+      GO_LEGACY_SMTP_ADDRESS: ${GO_LEGACY_SMTP_ADDRESS:-}
+      GO_LEGACY_SMTP_FROM: ${GO_LEGACY_SMTP_FROM:-}
+      GO_LEGACY_SMTP_USER: ${GO_LEGACY_SMTP_USER:-}
+      GO_LEGACY_SMTP_PASSWORD: ${GO_LEGACY_SMTP_PASSWORD:-}
+      GO_LEGACY_SMTP_STARTTLS: ${GO_LEGACY_SMTP_STARTTLS:-true}
+      GO_LEGACY_SMTP_IMPLICIT_TLS: ${GO_LEGACY_SMTP_IMPLICIT_TLS:-false}
+      GO_LEGACY_MAIL_TEMPLATE_DIR: ${GO_LEGACY_MAIL_TEMPLATE_DIR:-}
+      GO_LEGACY_MAIL_RECOVERY_SUBJECT: ${GO_LEGACY_MAIL_RECOVERY_SUBJECT:-}
+      GO_LEGACY_MAIL_RECOVERY_BODY: ${GO_LEGACY_MAIL_RECOVERY_BODY:-}
+      GO_LEGACY_MAIL_SIGNUP_SUBJECT: ${GO_LEGACY_MAIL_SIGNUP_SUBJECT:-}
+      GO_LEGACY_MAIL_SIGNUP_BODY: ${GO_LEGACY_MAIL_SIGNUP_BODY:-}
+      GO_LEGACY_MAIL_SIGNUP_COMPLETE_SUBJECT: ${GO_LEGACY_MAIL_SIGNUP_COMPLETE_SUBJECT:-}
+      GO_LEGACY_MAIL_SIGNUP_COMPLETE_BODY: ${GO_LEGACY_MAIL_SIGNUP_COMPLETE_BODY:-}
+      GO_LEGACY_SIGNUP_ENABLED: ${GO_LEGACY_SIGNUP_ENABLED:-false}
+      GO_LEGACY_SIGNUP_COPY_DESIGN: ${GO_LEGACY_SIGNUP_COPY_DESIGN:-false}
+      GO_LEGACY_SIGNUP_DEVICE_LIMIT: ${GO_LEGACY_SIGNUP_DEVICE_LIMIT:-3}
+      GO_LEGACY_SIGNUP_SIZE_LIMIT: ${GO_LEGACY_SIGNUP_SIZE_LIMIT:-100}
+      GO_LEGACY_SIGNUP_EXPIRY_DAYS: ${GO_LEGACY_SIGNUP_EXPIRY_DAYS:-365}
+      GO_LEGACY_SIGNUP_CONFIG_IDS: ${GO_LEGACY_SIGNUP_CONFIG_IDS:-}
+      GO_LEGACY_SIGNUP_DEVICE_CONFIG_ID: ${GO_LEGACY_SIGNUP_DEVICE_CONFIG_ID:-0}
+      GO_LEGACY_SIGNUP_ADMIN_EMAIL: ${GO_LEGACY_SIGNUP_ADMIN_EMAIL:-}
+      GO_LEGACY_SIGNUP_SUPPORT_EMAIL: ${GO_LEGACY_SIGNUP_SUPPORT_EMAIL:-}
+      GO_LEGACY_FILE_WRITE_DIR: /opt/hmdm/legacy-files
+      GO_LEGACY_VIDEO_DIR: /opt/hmdm/legacy-video
+      GO_LEGACY_DEVICE_FAST_SEARCH_CHARS: ${GO_LEGACY_DEVICE_FAST_SEARCH_CHARS:-5}
+      GO_LEGACY_CUSTOMER_AUTO_STATUS_ENABLED: ${GO_LEGACY_CUSTOMER_AUTO_STATUS_ENABLED:-false}
+      GO_LEGACY_MAILCHIMP_URL: ${GO_LEGACY_MAILCHIMP_URL:-}
+      GO_LEGACY_MAILCHIMP_BASIC_KEY: ${GO_LEGACY_MAILCHIMP_BASIC_KEY:-}
+      GO_LEGACY_MAILCHIMP_AUDIENCE_ID: ${GO_LEGACY_MAILCHIMP_AUDIENCE_ID:-}
+      GO_ANDROID_BACKGROUND_ENABLED: "true"
+      GO_ANDROID_SCHEDULE_TIME_ZONE: ${GO_ANDROID_SCHEDULE_TIME_ZONE:-}
+      GO_ANDROID_MQTT_URL: ${GO_ANDROID_MQTT_URL:-}
+      GO_ANDROID_MQTT_USER: ${GO_ANDROID_MQTT_USER:-}
+      GO_ANDROID_MQTT_PASSWORD: ${GO_ANDROID_MQTT_PASSWORD:-}
+      GO_LEGACY_ORG_ADMIN_ROLE_ID: ${GO_LEGACY_ORG_ADMIN_ROLE_ID:-2}
+      GO_LEGACY_PUBLIC_NAME_ENABLED: "true"
+      GO_LEGACY_PUBLIC_LOGO_ENABLED: "true"
+      GO_LEGACY_PUBLIC_LOGO_PATH: ${GO_LEGACY_PUBLIC_LOGO_PATH:-}
+      GO_LEGACY_HSTS_ENABLED: ${GO_LEGACY_HSTS_ENABLED:-false}
+      GO_LEGACY_PUBLIC_NAME: ${GO_LEGACY_PUBLIC_NAME:-Singularity MDM}
+      GO_LEGACY_VENDOR_LINK: ${GO_LEGACY_VENDOR_LINK:-}
+      GO_LEGACY_SIGNUP_LINK: ${GO_LEGACY_SIGNUP_LINK:-}
+      GO_LEGACY_TERMS_LINK: ${GO_LEGACY_TERMS_LINK:-}
+      GO_ANDROID_CONFIGURATION_ENABLED: "true"
+      GO_ANDROID_BASE_URL: ${GO_ANDROID_BASE_URL:?Set GO_ANDROID_BASE_URL}
+      GO_ANDROID_HASH_SECRET: ${GO_ANDROID_HASH_SECRET:?Set GO_ANDROID_HASH_SECRET}
+      GO_ANDROID_SECURE_ENROLLMENT: ${GO_ANDROID_SECURE_ENROLLMENT:-false}
+      GO_ANDROID_PREVENT_DUPLICATE_ENROLLMENT: ${GO_ANDROID_PREVENT_DUPLICATE_ENROLLMENT:-false}
+      GO_ANDROID_APP_NAME: ${GO_ANDROID_APP_NAME:-}
+      GO_ANDROID_VENDOR: ${GO_ANDROID_VENDOR:-}
+      GO_LEGACY_DEVICE_ALLOWED_IPS: ${GO_LEGACY_DEVICE_ALLOWED_IPS:-}
+      GO_LEGACY_CONSOLE_ALLOWED_IPS: ${GO_LEGACY_CONSOLE_ALLOWED_IPS:-}
+      GO_LEGACY_TRUSTED_PROXIES: ${GO_LEGACY_TRUSTED_PROXIES:-}
+      GO_LEGACY_CLIENT_IP_HEADER: ${GO_LEGACY_CLIENT_IP_HEADER:-X-Real-IP}
+    volumes:
+      - ./volumes/go-config:/opt/hmdm/go-config:ro
+      - ./volumes/files:/opt/hmdm/files
+      - ${GO_ANDROID_FILES_HOST_DIR:-./volumes/files}:/opt/hmdm/android-files:ro
+      - ${GO_LEGACY_FILE_WRITE_HOST_DIR:-./volumes/files}:/opt/hmdm/legacy-files
+      - ${GO_LEGACY_VIDEO_HOST_DIR:-./volumes/video}:/opt/hmdm/legacy-video
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8082/rest/windows/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  frontend-v2:
+    build:
+      context: ../frontend-v2
+      dockerfile: Dockerfile
+      args:
+        UI_BUILD_ID: ${UI_BUILD_ID:-latest}
+    restart: unless-stopped
+    expose:
+      - "80"
+
+  gateway:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    depends_on:
+      server-windows:
+        condition: service_healthy
+      frontend-v2:
+        condition: service_started
+    ports:
+      - "${GATEWAY_BIND:-127.0.0.1}:${GATEWAY_PORT:-8080}:80"
+    volumes:
+      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
