@@ -23,8 +23,8 @@ export function AppTopBar({ userLabel, onLogout }: AppTopBarProps) {
   const { toggleSidebar } = useSidebar()
 
   return (
-    <header className="relative z-20 flex h-16 shrink-0 items-center justify-between border-b border-border bg-card px-4 sm:px-6">
-      <div className="flex min-w-0 items-center gap-3">
+    <header className="relative z-20 flex h-16 shrink-0 items-center justify-between gap-3 border-b border-border bg-card px-4 sm:px-6">
+      <div className="flex shrink-0 items-center gap-3">
         <Button
           type="button"
           variant="ghost"
@@ -37,20 +37,20 @@ export function AppTopBar({ userLabel, onLogout }: AppTopBarProps) {
         </Button>
         <div className="flex shrink-0 items-center gap-3">
           <Logo size="sm" alt="" />
-          <p className="text-lg font-semibold leading-tight text-foreground">{t('app.title')}</p>
+          <p className="hidden text-lg font-semibold leading-tight text-foreground min-[480px]:block">{t('app.title')}</p>
         </div>
       </div>
 
-      <div className="flex items-center gap-3 sm:gap-4">
+      <div className="flex min-w-0 items-center gap-3 sm:gap-4">
         <ThemeIconToggle />
         <DropdownMenu>
           <DropdownMenuTrigger
-            render={<Button type="button" variant="ghost" size="sm" />}
+            render={<Button type="button" variant="ghost" size="icon-sm" />}
             aria-label={t('settings.profile.language')}
-            className="max-w-52 text-muted-foreground hover:text-foreground"
+            title={t('settings.profile.language')}
+            className="text-muted-foreground hover:text-foreground"
           >
             <Languages className="size-4" />
-            {userLabel && <span className="hidden truncate sm:inline">{userLabel}</span>}
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" aria-label={t('settings.profile.language')}>
             <DropdownMenuRadioGroup
@@ -64,6 +64,11 @@ export function AppTopBar({ userLabel, onLogout }: AppTopBarProps) {
             </DropdownMenuRadioGroup>
           </DropdownMenuContent>
         </DropdownMenu>
+        {userLabel && (
+          <span className="hidden max-w-52 truncate text-sm text-muted-foreground sm:block" title={userLabel}>
+            {userLabel}
+          </span>
+        )}
         <Button
           type="button"
           variant="ghost"
