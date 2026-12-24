@@ -8,10 +8,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gin-gonic/gin"
 	"github.com/Intteger157/singularity-mdm/server-windows/internal/db"
 	"github.com/Intteger157/singularity-mdm/server-windows/internal/models"
 	appstorage "github.com/Intteger157/singularity-mdm/server-windows/internal/storage"
+	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 )
 
@@ -245,7 +245,10 @@ func (h *WindowsHandler) CreateApplicationVersion(c *gin.Context) {
 		return
 	}
 
-	var req models.CreateApplicationVersionRequest
+	var req struct {
+		models.CreateApplicationVersionRequest
+		ProfilePlan *versionProfilePlan `json:"profilePlan"`
+	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
@@ -261,15 +264,14 @@ func (h *WindowsHandler) CreateApplicationVersion(c *gin.Context) {
 	}
 
 	version := models.ApplicationVersion{AppID: appID, IsActive: true}
-	if err := applyVersionUpsertRequest(&version, req); err != nil {
+	if err := applyVersionUpsertRequest(&version, req.CreateApplicationVersionRequest); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
-	now := time.Now()
-	version.UploadedAt = now
-	version.UpdatedAt = now
-
-	if err := db.DB.Create(&version).Error; err != nil {
+	if err := publishApplicationVersion(&version, "", req.ProfilePlan); err != nil {
+		if respondVersionPlanError(c, err) {
+			return
+		}
 		log.Printf("[create-application-version] save failed: app_id=%d err=%v", appID, err)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to create application version"})
 		return

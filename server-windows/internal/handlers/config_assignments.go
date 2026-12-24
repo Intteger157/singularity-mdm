@@ -5,11 +5,14 @@ import (
 	"log"
 	"net/http"
 
-	"github.com/gin-gonic/gin"
 	"github.com/Intteger157/singularity-mdm/server-windows/internal/db"
 	"github.com/Intteger157/singularity-mdm/server-windows/internal/models"
+	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
+
+var errInactiveReplacement = errors.New("activate the profile before replacing direct assignments")
 
 // GetConfigProfileAssignments returns current group/device assignments for a profile.
 func (h *WindowsHandler) GetConfigProfileAssignments(c *gin.Context) {
@@ -82,6 +85,21 @@ func (h *WindowsHandler) AssignConfigProfile(c *gin.Context) {
 	}
 
 	if err := db.DB.Transaction(func(tx *gorm.DB) error {
+		if req.ReplaceOtherDirectProfiles && len(deviceIDs) > 0 {
+			var profile models.WindowsConfigProfile
+			if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Select("id", "is_active").First(&profile, profileID).Error; err != nil {
+				return err
+			}
+			if !profile.IsActive {
+				return errInactiveReplacement
+			}
+			// Keep draft selections and group policy links intact. Scope the
+			// replacement to the devices explicitly submitted with this save.
+			active := tx.Model(&models.WindowsConfigProfile{}).Select("id").Where("is_active = ? AND id <> ?", true, profileID)
+			if err := tx.Where("device_id IN ? AND profile_id IN (?)", deviceIDs, active).Delete(&models.WindowsProfileDevice{}).Error; err != nil {
+				return err
+			}
+		}
 		if err := tx.Where("profile_id = ?", profileID).Delete(&models.WindowsProfileGroup{}).Error; err != nil {
 			return err
 		}
@@ -101,6 +119,10 @@ func (h *WindowsHandler) AssignConfigProfile(c *gin.Context) {
 		}
 		return nil
 	}); err != nil {
+		if errors.Is(err, errInactiveReplacement) {
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			return
+		}
 		log.Printf("[assign-config-profile] save failed: profile_id=%d err=%v", profileID, err)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return

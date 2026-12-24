@@ -22,8 +22,15 @@ func (WindowsProfileGroup) TableName() string {
 
 // AssignConfigProfileRequest replaces profile assignments.
 type AssignConfigProfileRequest struct {
-	GroupIDs  []uint `json:"groupIds"`
-	DeviceIDs []uint `json:"deviceIds"`
+	GroupIDs                   []uint `json:"groupIds"`
+	DeviceIDs                  []uint `json:"deviceIds"`
+	ReplaceOtherDirectProfiles bool   `json:"replaceOtherDirectProfiles"`
+}
+
+// DeviceProfile identifies an active profile in the Windows device list.
+type DeviceProfile struct {
+	ID   uint   `json:"id"`
+	Name string `json:"name"`
 }
 
 // ConfigProfileAssignmentsResponse lists current profile assignments.

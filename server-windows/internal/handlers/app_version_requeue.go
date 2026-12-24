@@ -7,83 +7,24 @@ import (
 	"github.com/Intteger157/singularity-mdm/server-windows/internal/models"
 )
 
-func listDevicesWithLatestAppAssignment(appID uint) ([]uint, error) {
-	deviceIDs := make(map[uint]struct{})
-
-	var latestProfileLinks []models.ProfileApp
-	if err := db.DB.Where("app_id = ? AND version_id IS NULL", appID).Find(&latestProfileLinks).Error; err != nil {
-		return nil, err
-	}
-	for _, link := range latestProfileLinks {
-		profileDeviceIDs, err := listProfileAssignedDeviceIDs(link.ProfileID)
-		if err != nil {
-			return nil, err
-		}
-		for _, deviceID := range profileDeviceIDs {
-			deviceIDs[deviceID] = struct{}{}
-		}
-	}
-
-	var directLinks []models.WindowsDeviceApp
-	if err := db.DB.Where("app_id = ? AND version_id IS NULL", appID).Find(&directLinks).Error; err != nil {
-		return nil, err
-	}
-	for _, link := range directLinks {
-		if link.DeviceID > 0 {
-			deviceIDs[link.DeviceID] = struct{}{}
-		}
-	}
-
-	ids := make([]uint, 0, len(deviceIDs))
-	for deviceID := range deviceIDs {
-		ids = append(ids, deviceID)
-	}
-	return ids, nil
-}
-
-func listProfileAssignedDeviceIDs(profileID uint) ([]uint, error) {
-	deviceIDs := make(map[uint]struct{})
-
-	var directLinks []models.WindowsProfileDevice
-	if err := db.DB.Where("profile_id = ?", profileID).Find(&directLinks).Error; err != nil {
-		return nil, err
-	}
-	for _, link := range directLinks {
-		if link.DeviceID > 0 {
-			deviceIDs[link.DeviceID] = struct{}{}
-		}
-	}
-
-	var groupLinks []models.WindowsProfileGroup
-	if err := db.DB.Where("profile_id = ?", profileID).Find(&groupLinks).Error; err != nil {
-		return nil, err
-	}
-	if len(groupLinks) > 0 {
-		groupIDs := make([]uint, 0, len(groupLinks))
-		for _, link := range groupLinks {
-			if link.GroupID > 0 {
-				groupIDs = append(groupIDs, link.GroupID)
-			}
-		}
-        if len(groupIDs) > 0 {
-            var groupedDevices []models.WindowsDevice
-            if err := db.DB.Where("group_id IN ?", groupIDs).Find(&groupedDevices).Error; err != nil {
-                return nil, err
-            }
-			for _, device := range groupedDevices {
-				if device.ID > 0 {
-					deviceIDs[device.ID] = struct{}{}
-				}
-			}
-		}
-	}
-
-	ids := make([]uint, 0, len(deviceIDs))
-	for deviceID := range deviceIDs {
-		ids = append(ids, deviceID)
-	}
-	return ids, nil
-}
+// The same precedence as the effective configuration, across the fleet.
+// Excluding one profile lets cleanup see which devices still require the app.
+const effectiveAppAssignments = `SELECT DISTINCT ON (device_id) device_id, version_id
+FROM (
+	SELECT device_id, version_id, 3 AS priority, 0 AS profile_id
+	FROM windows_device_apps WHERE app_id = @app
+	UNION ALL
+	SELECT d.device_id, a.version_id, 2, a.profile_id
+	FROM profile_apps a JOIN windows_config_profiles p ON p.id = a.profile_id AND p.is_active
+	JOIN windows_profile_devices d ON d.profile_id = p.id
+	WHERE a.app_id = @app AND p.id <> @exclude
+	UNION ALL
+	SELECT d.id, a.version_id, 1, a.profile_id
+	FROM profile_apps a JOIN windows_config_profiles p ON p.id = a.profile_id AND p.is_active
+	JOIN windows_profile_groups g ON g.profile_id = p.id
+	JOIN windows_devices d ON d.group_id = g.group_id
+	WHERE a.app_id = @app AND p.id <> @exclude
+) assignments ORDER BY device_id, priority DESC, profile_id DESC`
 
 func requeueLatestAppVersionDeployments(appID uint, version models.ApplicationVersion) error {
 	return requeueAppVersionDeployments(appID, version)
@@ -146,46 +87,12 @@ func requeueAppVersionDeployments(appID uint, version models.ApplicationVersion)
 }
 
 func listDevicesWithAppVersionAssignment(appID, versionID uint) ([]uint, error) {
-	deviceIDs := make(map[uint]struct{})
-
-	var profileLinks []models.ProfileApp
-	if err := db.DB.Where("app_id = ? AND version_id = ?", appID, versionID).Find(&profileLinks).Error; err != nil {
-		return nil, err
-	}
-	for _, link := range profileLinks {
-		profileDeviceIDs, err := listProfileAssignedDeviceIDs(link.ProfileID)
-		if err != nil {
-			return nil, err
-		}
-		for _, deviceID := range profileDeviceIDs {
-			deviceIDs[deviceID] = struct{}{}
-		}
-	}
-
-	var directLinks []models.WindowsDeviceApp
-	if err := db.DB.Where("app_id = ? AND version_id = ?", appID, versionID).Find(&directLinks).Error; err != nil {
-		return nil, err
-	}
-	for _, link := range directLinks {
-		if link.DeviceID > 0 {
-			deviceIDs[link.DeviceID] = struct{}{}
-		}
-	}
-
 	latest, err := latestActiveApplicationVersion(appID)
-	if err == nil && latest.ID == versionID {
-		latestDeviceIDs, latestErr := listDevicesWithLatestAppAssignment(appID)
-		if latestErr != nil {
-			return nil, latestErr
-		}
-		for _, deviceID := range latestDeviceIDs {
-			deviceIDs[deviceID] = struct{}{}
-		}
+	if err != nil {
+		return nil, err
 	}
-
-	ids := make([]uint, 0, len(deviceIDs))
-	for deviceID := range deviceIDs {
-		ids = append(ids, deviceID)
-	}
-	return ids, nil
+	var ids []uint
+	err = db.DB.Raw("SELECT device_id FROM ("+effectiveAppAssignments+") effective WHERE COALESCE(version_id, @latest) = @version",
+		map[string]any{"app": appID, "exclude": 0, "latest": latest.ID, "version": versionID}).Scan(&ids).Error
+	return ids, err
 }

@@ -6,9 +6,9 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/gin-gonic/gin"
 	"github.com/Intteger157/singularity-mdm/server-windows/internal/db"
 	"github.com/Intteger157/singularity-mdm/server-windows/internal/models"
+	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 )
 
@@ -260,19 +260,16 @@ func loadActiveProfilesWithAssociations(profileIDs []uint) ([]models.WindowsConf
 
 func profilesFromAssignmentEntries(groups, directs []profileAssignmentEntry) []models.WindowsConfigProfile {
 	profiles := make([]models.WindowsConfigProfile, 0, len(groups)+len(directs))
-	seen := make(map[uint]struct{}, len(groups)+len(directs))
+	directIDs := make(map[uint]bool, len(directs))
+	for _, entry := range directs {
+		directIDs[entry.Profile.ID] = true
+	}
 	for _, entry := range groups {
-		if _, ok := seen[entry.Profile.ID]; ok {
-			continue
+		if !directIDs[entry.Profile.ID] {
+			profiles = append(profiles, entry.Profile)
 		}
-		seen[entry.Profile.ID] = struct{}{}
-		profiles = append(profiles, entry.Profile)
 	}
 	for _, entry := range directs {
-		if _, ok := seen[entry.Profile.ID]; ok {
-			continue
-		}
-		seen[entry.Profile.ID] = struct{}{}
 		profiles = append(profiles, entry.Profile)
 	}
 	return profiles
@@ -292,14 +289,6 @@ func requiredAppsFromProfiles(profiles []models.WindowsConfigProfile) ([]models.
 	}
 
 	return profileAppLinksToRequiredApps(links)
-}
-
-func loadRequiredAppsForProfiles(profileIDs []uint) ([]models.RequiredApp, error) {
-	profiles, err := loadActiveProfilesWithAssociations(profileIDs)
-	if err != nil {
-		return nil, err
-	}
-	return requiredAppsFromProfiles(profiles)
 }
 
 func loadDirectAssignedApps(deviceID uint) ([]models.RequiredApp, error) {
@@ -326,13 +315,16 @@ func loadDirectAssignedApps(deviceID uint) ([]models.RequiredApp, error) {
 }
 
 func profileAppLinksToRequiredApps(links []models.ProfileApp) ([]models.RequiredApp, error) {
-	seen := make(map[uint]struct{})
-	required := make([]models.RequiredApp, 0, len(links))
-	for _, link := range links {
-		if _, ok := seen[link.AppID]; ok {
+	// Profiles arrive group first, then direct, in ascending ID order.
+	last := make(map[uint]int, len(links))
+	for i, link := range links {
+		last[link.AppID] = i
+	}
+	required := make([]models.RequiredApp, 0, len(last))
+	for i, link := range links {
+		if last[link.AppID] != i {
 			continue
 		}
-		seen[link.AppID] = struct{}{}
 
 		version, app, err := resolveApplicationVersion(link.AppID, link.VersionID)
 		if err != nil {
@@ -347,14 +339,15 @@ func profileAppLinksToRequiredApps(links []models.ProfileApp) ([]models.Required
 }
 
 func mergeRequiredApps(lists ...[]models.RequiredApp) []models.RequiredApp {
-	seen := make(map[uint]struct{})
+	seen := make(map[uint]int)
 	merged := make([]models.RequiredApp, 0)
 	for _, list := range lists {
 		for _, app := range list {
-			if _, ok := seen[app.ID]; ok {
+			if i, ok := seen[app.ID]; ok {
+				merged[i] = app
 				continue
 			}
-			seen[app.ID] = struct{}{}
+			seen[app.ID] = len(merged)
 			merged = append(merged, app)
 		}
 	}
@@ -414,7 +407,7 @@ func shouldExcludeRequiredApp(app models.RequiredApp, status models.DeviceAppSta
 		if app.ID == 0 {
 			return true
 		}
-		return !app.UpdatedAt.After(status.AttemptedCatalogUpdatedAt.UTC())
+		return app.UpdatedAt.Equal(*status.AttemptedCatalogUpdatedAt)
 	case models.AppStatusCanceled, models.AppStatusTimeout, models.AppStatusFailed:
 		if status.AttemptedCatalogUpdatedAt == nil {
 			return true
@@ -422,7 +415,7 @@ func shouldExcludeRequiredApp(app models.RequiredApp, status models.DeviceAppSta
 		if app.ID == 0 {
 			return true
 		}
-		return !app.UpdatedAt.After(status.AttemptedCatalogUpdatedAt.UTC())
+		return app.UpdatedAt.Equal(*status.AttemptedCatalogUpdatedAt)
 	default:
 		return false
 	}
@@ -439,15 +432,7 @@ func loadMergedRequiredApps(device models.WindowsDevice) ([]models.RequiredApp, 
 		return nil, err
 	}
 
-	profileIDs := make([]uint, 0, len(groupEntries)+len(directEntries))
-	for _, entry := range groupEntries {
-		profileIDs = append(profileIDs, entry.Profile.ID)
-	}
-	for _, entry := range directEntries {
-		profileIDs = append(profileIDs, entry.Profile.ID)
-	}
-
-	requiredApps, err := loadRequiredAppsForProfiles(profileIDs)
+	requiredApps, err := requiredAppsFromProfiles(profilesFromAssignmentEntries(groupEntries, directEntries))
 	if err != nil {
 		return nil, err
 	}

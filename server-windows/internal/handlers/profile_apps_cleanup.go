@@ -126,15 +126,23 @@ func cancelPendingAppInstallsForRemovedApps(tx *gorm.DB, profileID uint, removed
 		return nil
 	}
 
-	removedSet := make(map[uint]struct{}, len(removedAppIDs))
 	for _, appID := range removedAppIDs {
-		removedSet[appID] = struct{}{}
+		var unassigned []string
+		if err := tx.Raw("SELECT hardware_id FROM windows_devices WHERE hardware_id IN @devices AND id NOT IN (SELECT device_id FROM ("+effectiveAppAssignments+") effective)",
+			map[string]any{"app": appID, "exclude": profileID, "devices": hardwareIDs}).Scan(&unassigned).Error; err != nil {
+			return err
+		}
+		if len(unassigned) == 0 {
+			continue
+		}
+		if err := cancelPendingAppInstallCommandLogs(tx, unassigned, map[uint]struct{}{appID: {}}); err != nil {
+			return err
+		}
+		if err := cancelDeviceAppStatuses(tx, unassigned, []uint{appID}); err != nil {
+			return err
+		}
 	}
-
-	if err := cancelPendingAppInstallCommandLogs(tx, hardwareIDs, removedSet); err != nil {
-		return err
-	}
-	return cancelDeviceAppStatuses(tx, hardwareIDs, removedAppIDs)
+	return nil
 }
 
 func cancelPendingAppInstallCommandLogs(tx *gorm.DB, hardwareIDs []string, removedAppIDs map[uint]struct{}) error {

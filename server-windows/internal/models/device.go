@@ -160,6 +160,7 @@ type WindowsDeviceJSON struct {
 	GroupName         string                    `json:"groupName,omitempty"`
 	ConfigurationID   uint                      `json:"configurationId,omitempty"`
 	ConfigurationName string                    `json:"configurationName,omitempty"`
+	DirectProfiles    []DeviceProfile           `json:"directProfiles,omitempty"`
 	EnrollTime        *int64                    `json:"enrollTime,omitempty"`
 }
 

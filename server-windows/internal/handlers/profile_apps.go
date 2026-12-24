@@ -7,10 +7,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gin-gonic/gin"
 	"github.com/Intteger157/singularity-mdm/server-windows/internal/db"
 	"github.com/Intteger157/singularity-mdm/server-windows/internal/models"
+	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 // GetConfigProfileApps returns required apps for a profile.
@@ -141,6 +142,11 @@ func replaceProfileApps(profileID uint, assignments []models.ProfileAppAssignmen
 }
 
 func replaceProfileAppsTx(tx *gorm.DB, profileID uint, assignments []models.ProfileAppAssignment) error {
+	// Serialize full replacements with version publication and per-app edits.
+	if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Select("id").
+		First(&models.WindowsConfigProfile{}, profileID).Error; err != nil {
+		return err
+	}
 	previousAppIDs, err := listAssignedAppIDsTx(tx, profileID)
 	if err != nil {
 		return err
@@ -333,7 +339,7 @@ func buildDeviceAppStatusList(deviceID uint, required []models.RequiredApp) ([]m
 			AppVersion: app.Version,
 			Status:     models.AppStatusPending,
 		}
-		if status, ok := statusByAppID[app.ID]; ok {
+		if status, ok := statusByAppID[app.ID]; ok && (status.AttemptedCatalogUpdatedAt == nil || app.UpdatedAt.Equal(*status.AttemptedCatalogUpdatedAt)) {
 			item.Status = status.Status
 			item.ErrorMessage = status.ErrorMessage
 			item.UpdatedAt = status.UpdatedAt

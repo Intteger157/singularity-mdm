@@ -53,6 +53,7 @@ func TestMinimumAccessLevelForDestructiveWrites(t *testing.T) {
 		{http.MethodPost, "/rest/windows/configurations/:id/assign"},
 		{http.MethodPost, "/rest/windows/apps"},
 		{http.MethodPut, "/rest/windows/apps/:id"},
+		{http.MethodPut, "/rest/windows/apps/:id/profiles"},
 		{http.MethodPost, "/rest/windows/applications/upload"},
 		{http.MethodPost, "/rest/windows/devices/:hardwareId/apps/:appId/assign"},
 		{http.MethodPatch, "/rest/windows/devices/:hardwareId/group"},

@@ -64,8 +64,12 @@ func resolveApplicationVersion(appID uint, versionID *uint) (models.ApplicationV
 }
 
 func latestActiveApplicationVersion(appID uint) (models.ApplicationVersion, error) {
+	return latestApplicationVersionTx(db.DB, appID)
+}
+
+func latestApplicationVersionTx(tx *gorm.DB, appID uint) (models.ApplicationVersion, error) {
 	var version models.ApplicationVersion
-	err := db.DB.
+	err := tx.
 		Where("app_id = ? AND is_active = ?", appID, true).
 		Order("uploaded_at DESC, id DESC").
 		First(&version).Error
@@ -76,7 +80,7 @@ func latestActiveApplicationVersion(appID uint) (models.ApplicationVersion, erro
 		return models.ApplicationVersion{}, err
 	}
 
-	err = db.DB.Where("app_id = ?", appID).Order("uploaded_at DESC, id DESC").First(&version).Error
+	err = tx.Where("app_id = ?", appID).Order("uploaded_at DESC, id DESC").First(&version).Error
 	return version, err
 }
 
@@ -103,35 +107,6 @@ func applicationVersionToRequiredApp(app models.Application, version models.Appl
 		AutoUpdate:      version.AutoUpdate,
 		UpdateFrequency: version.UpdateFrequency,
 	}
-}
-
-func createUploadedApplicationVersion(
-	app models.Application,
-	isNewApp bool,
-	version string,
-	fileURL string,
-	installArgs string,
-) (models.ApplicationVersion, error) {
-	now := time.Now()
-	record := models.ApplicationVersion{
-		AppID:       app.ID,
-		Version:     strings.TrimSpace(version),
-		FileURL:     strings.TrimSpace(fileURL),
-		InstallArgs: strings.TrimSpace(installArgs),
-		AppType:     models.AppTypeUpload,
-		IsActive:    true,
-		UploadedAt:  now,
-		UpdatedAt:   now,
-	}
-	if record.Version == "" {
-		record.Version = "1.0.0"
-	}
-
-	if err := db.DB.Create(&record).Error; err != nil {
-		return models.ApplicationVersion{}, err
-	}
-	_ = isNewApp
-	return record, nil
 }
 
 func findOrCreateApplicationByName(name string) (models.Application, bool, error) {

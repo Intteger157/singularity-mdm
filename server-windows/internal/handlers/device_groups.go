@@ -374,10 +374,13 @@ func applyDeviceConfiguration(
 	item *models.WindowsDeviceJSON,
 	deviceID uint,
 	groupID *uint,
-	directProfiles map[uint]resolvedProfile,
+	directProfiles map[uint][]models.DeviceProfile,
 	groupProfiles map[uint]resolvedProfile,
 ) {
-	if profile, ok := directProfiles[deviceID]; ok {
+	if profiles := directProfiles[deviceID]; len(profiles) > 0 {
+		item.DirectProfiles = profiles
+		// Preserve the primary profile fields for older consoles.
+		profile := profiles[len(profiles)-1]
 		item.ConfigurationID = profile.ID
 		item.ConfigurationName = profile.Name
 		return
@@ -390,8 +393,8 @@ func applyDeviceConfiguration(
 	}
 }
 
-func lookupDirectDeviceProfiles(deviceIDs []uint) map[uint]resolvedProfile {
-	profiles := make(map[uint]resolvedProfile)
+func lookupDirectDeviceProfiles(deviceIDs []uint) map[uint][]models.DeviceProfile {
+	profiles := make(map[uint][]models.DeviceProfile)
 	if len(deviceIDs) == 0 {
 		return profiles
 	}
@@ -411,7 +414,7 @@ func lookupDirectDeviceProfiles(deviceIDs []uint) map[uint]resolvedProfile {
 	}
 
 	for _, row := range rows {
-		profiles[row.DeviceID] = resolvedProfile{ID: row.ProfileID, Name: row.Name}
+		profiles[row.DeviceID] = append(profiles[row.DeviceID], models.DeviceProfile{ID: row.ProfileID, Name: row.Name})
 	}
 	return profiles
 }

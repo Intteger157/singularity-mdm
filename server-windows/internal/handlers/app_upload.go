@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log"
@@ -9,12 +10,12 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/gin-gonic/gin"
-	"github.com/google/uuid"
 	"github.com/Intteger157/singularity-mdm/server-windows/internal/db"
 	"github.com/Intteger157/singularity-mdm/server-windows/internal/metadata"
 	"github.com/Intteger157/singularity-mdm/server-windows/internal/models"
 	appstorage "github.com/Intteger157/singularity-mdm/server-windows/internal/storage"
+	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 	"gorm.io/gorm"
 )
 
@@ -70,6 +71,15 @@ func (h *WindowsHandler) UploadApplication(c *gin.Context) {
 		return
 	}
 
+	var plan *versionProfilePlan
+	if raw, present := fields["profilePlan"]; present {
+		if targetAppID == 0 || json.Unmarshal([]byte(raw), &plan) != nil || plan == nil {
+			os.Remove(destPath)
+			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid profile plan"})
+			return
+		}
+	}
+
 	if err := metadata.ValidateInstallerFile(destPath, originalName); err != nil {
 		os.Remove(destPath)
 		log.Printf("[upload-application] metadata validation failed: name=%q err=%v", originalName, err)
@@ -122,9 +132,6 @@ func (h *WindowsHandler) UploadApplication(c *gin.Context) {
 
 	if publisher != "" {
 		app.Publisher = publisher
-		if err := db.DB.Model(&app).Update("publisher", publisher).Error; err != nil {
-			log.Printf("[upload-application] publisher update failed: app_id=%d err=%v", app.ID, err)
-		}
 	}
 
 	installArgs := strings.TrimSpace(fields["installArgs"])
@@ -132,9 +139,16 @@ func (h *WindowsHandler) UploadApplication(c *gin.Context) {
 		installArgs = detectedArgs
 	}
 
-	appVersion, err := createUploadedApplicationVersion(app, false, version, publicURL, installArgs)
-	if err != nil {
+	if version == "" {
+		version = "1.0.0"
+	}
+	appVersion := models.ApplicationVersion{AppID: app.ID, Version: version, FileURL: publicURL,
+		InstallArgs: installArgs, AppType: models.AppTypeUpload, IsActive: true}
+	if err := publishApplicationVersion(&appVersion, publisher, plan); err != nil {
 		os.Remove(destPath)
+		if respondVersionPlanError(c, err) {
+			return
+		}
 		log.Printf("[upload-application] version create failed: app_id=%d err=%v", app.ID, err)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to save application version"})
 		return

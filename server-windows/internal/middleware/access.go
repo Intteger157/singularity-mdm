@@ -70,6 +70,7 @@ var highOnlyMutations = []methodRoute{
 	{http.MethodPut, "/rest/windows/scripts/:id"},
 	{http.MethodPost, "/rest/windows/apps"},
 	{http.MethodPut, "/rest/windows/apps/:id"},
+	{http.MethodPut, "/rest/windows/apps/:id/profiles"},
 	{http.MethodPost, "/rest/windows/apps/:id/versions"},
 	{http.MethodPut, "/rest/windows/apps/:id/versions/:versionId"},
 	{http.MethodPost, "/rest/windows/applications/upload"},

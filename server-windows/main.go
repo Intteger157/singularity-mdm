@@ -383,6 +383,8 @@ func registerRoutes(router *gin.Engine, windowsHandler *handlers.WindowsHandler,
 			admin.POST("/applications/upload", windowsHandler.UploadApplication)
 			admin.POST("/apps", windowsHandler.CreateSoftwareApp)
 			admin.GET("/apps/:id", windowsHandler.GetSoftwareApp)
+			admin.GET("/apps/:id/profiles", windowsHandler.GetApplicationProfiles)
+			admin.PUT("/apps/:id/profiles", windowsHandler.UpdateApplicationProfiles)
 			admin.PUT("/apps/:id", windowsHandler.UpdateSoftwareApp)
 			admin.POST("/apps/:id/versions", windowsHandler.CreateApplicationVersion)
 			admin.PUT("/apps/:id/versions/:versionId", windowsHandler.UpdateApplicationVersion)
