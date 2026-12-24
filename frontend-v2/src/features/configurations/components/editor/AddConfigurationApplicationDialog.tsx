@@ -19,7 +19,8 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Label } from '@/components/ui/label'
-import { NativeSelect } from '@/components/ui/native-select'
+import { appActionOptions, appIconOptions } from '@/features/applications/app-options'
+import { FlatSelect } from '@/components/ui/flat-select'
 
 interface AddConfigurationApplicationDialogProps {
   open: boolean
@@ -89,7 +90,7 @@ export function AddConfigurationApplicationDialog({
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="sm:max-w-lg">
+        <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto wrap-anywhere sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>{t('configurations.editor.addApplicationTitle')}</DialogTitle>
             <DialogDescription>
@@ -99,8 +100,9 @@ export function AddConfigurationApplicationDialog({
 
           <div className="space-y-4">
             <div className="space-y-2">
-              <Label>{t('applications.columns.name')}</Label>
+              <Label htmlFor="add-app-search">{t('applications.columns.name')}</Label>
               <ConfigurationAppSearchInput
+                id="add-app-search"
                 apps={applications}
                 mode="available"
                 selected={selected}
@@ -118,40 +120,23 @@ export function AddConfigurationApplicationDialog({
               <>
                 <div className="space-y-2">
                   <Label htmlFor="add-app-action">{t('configurations.editor.actionColumn')}</Label>
-                  <NativeSelect
+                  <FlatSelect
                     id="add-app-action"
-                    className="h-9 px-3"
-                    value={action}
-                    onChange={(e) => setAction(Number(e.target.value))}
-                  >
-                    <option value={1}>
-                      {installAvailable
-                        ? t('configurations.editor.actionInstall')
-                        : t('configurations.editor.actionAllow')}
-                    </option>
-                    <option value={0}>
-                      {installAvailable
-                        ? t('configurations.editor.actionNotInstall')
-                        : t('configurations.editor.actionProhibit')}
-                    </option>
-                    {removeAvailable && (
-                      <option value={2}>{t('configurations.editor.actionRemove')}</option>
-                    )}
-                  </NativeSelect>
+                    value={String(action)}
+                    options={appActionOptions(installAvailable, removeAvailable, t)}
+                    onChange={(value) => setAction(Number(value))}
+                  />
                 </div>
 
                 {action === 1 && (
                   <div className="space-y-2">
                     <Label htmlFor="add-app-show-icon">{t('configurations.editor.iconColumn')}</Label>
-                    <NativeSelect
+                    <FlatSelect
                       id="add-app-show-icon"
-                      className="h-9 px-3"
                       value={showIcon ? '1' : '0'}
-                      onChange={(e) => setShowIcon(e.target.value === '1')}
-                    >
-                      <option value="1">{t('configurations.editor.showIconOption')}</option>
-                      <option value="0">{t('configurations.editor.hideIconOption')}</option>
-                    </NativeSelect>
+                      options={appIconOptions(t)}
+                      onChange={(value) => setShowIcon(value === '1')}
+                    />
                   </div>
                 )}
 

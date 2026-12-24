@@ -4,7 +4,7 @@ import { Link, useNavigate } from '@tanstack/react-router'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { useQuery } from '@tanstack/react-query'
-import { ArrowLeft } from 'lucide-react'
+import { ArrowLeft, FolderOpen, FolderKey, Package, ShieldCheck, SlidersHorizontal, UsersRound } from 'lucide-react'
 import { fetchWindowsDeviceOptions } from '@/features/windows/configurations/api/windows-configurations-api'
 import { WindowsAssignmentMultiSelect } from '@/features/windows/configurations/components/WindowsAssignmentMultiSelect'
 import { WindowsProfileAppsSelector } from '@/features/windows/configurations/components/WindowsProfileAppsSelector'
@@ -20,9 +20,7 @@ import {
   useSoftwareAppsQuery,
 } from '@/features/windows/applications/hooks/use-windows-software-apps'
 import { WindowsDeviceRestrictionsEditor } from '@/features/windows/configurations/components/WindowsDeviceRestrictionsEditor'
-import {
-  WindowsConfigEditorNavIndicator,
-} from '@/features/windows/configurations/components/WindowsConfigEditorNav'
+import { WindowsTabs } from '@/features/windows/components/WindowsTabs'
 import { WindowsRegistryPoliciesEditor } from '@/features/windows/configurations/components/WindowsRegistryPoliciesEditor'
 import {
   applyMergedPresetsToPayload,
@@ -53,6 +51,7 @@ import {
 } from '@/features/windows/configurations/utils/windows-config-form'
 import { buildRequiredAppsSubmitPayload } from '@/features/windows/configurations/utils/profile-app-assignments'
 import { BoolField } from '@/shared/components/BoolField'
+import { WindowsStatusBadge } from '@/features/windows/components/WindowsStatusBadge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import {
@@ -65,7 +64,7 @@ import {
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Tabs, TabsContent } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
 import { PageContainer } from '@/shared/layout/page-layout'
 import { toast } from 'sonner'
@@ -117,14 +116,17 @@ export function WindowsConfigEditorPage({ profileId, isNew = false }: WindowsCon
   const isEdit = !isNew && profileId != null && profileId > 0
   const isLoading =
     isEdit &&
-    (profileQuery.isLoading || assignmentsQuery.isLoading || profileAppsQuery.isLoading || policiesQuery.isLoading)
+    (profileQuery.isLoading || assignmentsQuery.isLoading || profileAppsQuery.isLoading ||
+      policiesQuery.isLoading || fileDeploymentsQuery.isLoading)
   const loadError =
-    isEdit &&
+    groupsQuery.isError || devicesQuery.isError ||
+    (isEdit &&
     (profileQuery.error != null ||
       assignmentsQuery.error != null ||
       profileAppsQuery.error != null ||
+      fileDeploymentsQuery.error != null ||
       policiesQuery.error != null ||
-      !profileQuery.data)
+      !profileQuery.data))
 
   useEffect(() => {
     if (policiesQuery.data?.items) {
@@ -162,9 +164,10 @@ export function WindowsConfigEditorPage({ profileId, isNew = false }: WindowsCon
   }, [isNew, profileQuery.data, assignmentsQuery.data, profileAppsQuery.data, form])
 
   const handleSubmit = form.handleSubmit(async (values) => {
+    if (!canMutate || !groupsQuery.data || !devicesQuery.data) return
     const assignmentsPayload = buildConfigProfileAssignmentsPayload(values.groupIds, values.deviceIds, {
-      allowedGroupIds: (groupsQuery.data ?? []).map((group) => group.id),
-      allowedDeviceIds: (devicesQuery.data ?? []).map((device) => device.id),
+      allowedGroupIds: groupsQuery.data.map((group) => group.id),
+      allowedDeviceIds: devicesQuery.data.map((device) => device.id),
     })
 
     const upsertPayload = {
@@ -181,11 +184,6 @@ export function WindowsConfigEditorPage({ profileId, isNew = false }: WindowsCon
       const saved = await upsertMutation.mutateAsync({
         id: profileId,
         payload: upsertPayload,
-      })
-
-      await assignMutation.mutateAsync({
-        profileId: saved.id,
-        assignments: assignmentsPayload,
       })
 
       const mergedPolicies = buildRegistryPoliciesForSubmit(
@@ -212,6 +210,15 @@ export function WindowsConfigEditorPage({ profileId, isNew = false }: WindowsCon
         ),
       })
 
+      // Apply the one-time replacement only after the profile's rules are saved.
+      await assignMutation.mutateAsync({
+        profileId: saved.id,
+        assignments: {
+          ...assignmentsPayload,
+          replaceOtherDirectProfiles: upsertPayload.isActive && values.replaceOtherDirectProfiles,
+        },
+      })
+      form.setValue('replaceOtherDirectProfiles', false)
       toast.success(isEdit ? t('windowsConfigurations.form.updated') : t('windowsConfigurations.form.created'))
 
       if (isNew && saved.id) {
@@ -236,6 +243,8 @@ export function WindowsConfigEditorPage({ profileId, isNew = false }: WindowsCon
   const appAssignments = form.watch('appAssignments')
   const groupIds = form.watch('groupIds')
   const deviceIds = form.watch('deviceIds')
+  const isDefault = form.watch('isDefault') || form.watch('isPostEnrollmentDefault')
+  const isActive = form.watch('isActive') || isDefault
 
   const tabIndicators = useMemo(
     () => ({
@@ -249,29 +258,34 @@ export function WindowsConfigEditorPage({ profileId, isNew = false }: WindowsCon
   )
 
   const editorTabs = [
-    { value: 'general', label: t('windowsConfigurations.form.general') },
+    { value: 'general', icon: SlidersHorizontal, label: t('windowsConfigurations.form.general') },
     {
       value: 'deviceRestrictions',
-      label: t('windowsConfigurations.form.deviceRestrictions'),
+      icon: ShieldCheck,
+      label: t('windowsConfigurations.tabs.restrictions'),
       count: tabIndicators.deviceRestrictions,
     },
     {
       value: 'registryPolicies',
-      label: t('windowsConfigurations.form.registryPolicies'),
+      icon: FolderKey,
+      label: t('windowsConfigurations.tabs.registry'),
       count: tabIndicators.registryPolicies,
     },
     {
       value: 'apps',
-      label: t('windowsConfigurations.form.requiredApps'),
+      icon: Package,
+      label: t('nav.windowsApplications'),
       count: tabIndicators.apps,
     },
     {
       value: 'fileDeployments',
-      label: t('windowsConfigurations.form.fileDeployments'),
+      icon: FolderOpen,
+      label: t('nav.windowsFiles'),
       count: tabIndicators.fileDeployments,
     },
     {
       value: 'assignments',
+      icon: UsersRound,
       label: t('windowsConfigurations.form.assignments'),
       count: tabIndicators.assignments,
     },
@@ -302,7 +316,7 @@ export function WindowsConfigEditorPage({ profileId, isNew = false }: WindowsCon
     return (
       <div className="rounded-lg border border-destructive/40 bg-card p-8 text-center">
         <p className="text-sm text-destructive">{t('common.loadError')}</p>
-        <Button type="button" variant="outline" className="mt-3" render={<Link to="/windows/configurations" />}>
+        <Button nativeButton={false} variant="outline" className="mt-3" render={<Link to="/windows/configurations" />}>
           {t('windowsConfigurations.editor.backToList')}
         </Button>
       </div>
@@ -316,12 +330,23 @@ export function WindowsConfigEditorPage({ profileId, isNew = false }: WindowsCon
   return (
     <PageContainer>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div className="flex items-center gap-3">
-          <Button type="button" variant="ghost" size="icon-sm" render={<Link to="/windows/configurations" />}>
+        <div className="flex min-w-0 items-center gap-3">
+          <Button
+            nativeButton={false}
+            aria-label={t('windowsConfigurations.editor.backToList')}
+            variant="ghost"
+            size="icon-sm"
+            render={<Link to="/windows/configurations" />}
+          >
             <ArrowLeft className="size-4" />
           </Button>
-          <div>
-            <h1 className="text-xl font-semibold tracking-tight">{pageTitle}</h1>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-xl font-semibold tracking-tight wrap-anywhere">{pageTitle}</h1>
+              <WindowsStatusBadge active={isActive}>
+                {t(isActive ? 'windowsConfigurations.status.active' : 'windowsConfigurations.status.draft')}
+              </WindowsStatusBadge>
+            </div>
             <p className="mt-0.5 text-sm text-muted-foreground">{t('windowsConfigurations.editor.subtitle')}</p>
           </div>
         </div>
@@ -329,7 +354,7 @@ export function WindowsConfigEditorPage({ profileId, isNew = false }: WindowsCon
           <Button
             type="submit"
             form="config-form"
-            disabled={isPending || !profileName.trim()}
+            disabled={!canMutate || isPending || !profileName.trim() || !groupsQuery.data || !devicesQuery.data}
           >
             {isPending ? t('common.saving') : t('common.save')}
           </Button>
@@ -341,28 +366,10 @@ export function WindowsConfigEditorPage({ profileId, isNew = false }: WindowsCon
           <Tabs
             value={activeTab}
             onValueChange={setActiveTab}
-            orientation="vertical"
-            className="flex flex-col gap-6 lg:flex-row lg:items-start"
+            className="gap-4"
           >
-            <TabsList
-              variant="line"
-              className="h-auto w-full shrink-0 flex-col items-stretch gap-0 border border-zinc-700/80 bg-zinc-900/40 p-0 lg:w-56"
-            >
-              {editorTabs.map((tab) => (
-                <TabsTrigger
-                  key={tab.value}
-                  value={tab.value}
-                  className="w-full justify-start rounded-none border-b border-zinc-700/60 px-4 py-3 text-left shadow-none last:border-b-0 data-active:shadow-none"
-                >
-                  <span className="truncate">{tab.label}</span>
-                  {'count' in tab ? (
-                    <WindowsConfigEditorNavIndicator count={tab.count} active={activeTab === tab.value} />
-                  ) : null}
-                </TabsTrigger>
-              ))}
-            </TabsList>
+            <WindowsTabs label={t('windowsConfigurations.editor.subtitle')} tabs={editorTabs} />
 
-            <div className="min-w-0 flex-1">
             <TabsContent value="general" className="mt-0">
               <Card>
                 <CardHeader>
@@ -375,9 +382,9 @@ export function WindowsConfigEditorPage({ profileId, isNew = false }: WindowsCon
                     name="name"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>{t('windowsConfigurations.form.name')}</FormLabel>
+                        <FormLabel htmlFor="config-name">{t('windowsConfigurations.form.name')}</FormLabel>
                         <FormControl>
-                          <Input {...field} autoComplete="off" />
+                          <Input id="config-name" {...field} readOnly={!canMutate} autoComplete="off" />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
@@ -388,9 +395,9 @@ export function WindowsConfigEditorPage({ profileId, isNew = false }: WindowsCon
                     name="description"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>{t('windowsConfigurations.form.descriptionField')}</FormLabel>
+                        <FormLabel htmlFor="config-description">{t('windowsConfigurations.form.descriptionField')}</FormLabel>
                         <FormControl>
-                          <Textarea {...field} rows={3} className="resize-none" />
+                          <Textarea id="config-description" {...field} readOnly={!canMutate} rows={3} className="resize-none" />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
@@ -405,8 +412,12 @@ export function WindowsConfigEditorPage({ profileId, isNew = false }: WindowsCon
                           <BoolField
                             id="windows-config-is-active"
                             label={t('windowsConfigurations.form.isActive')}
-                            checked={field.value}
-                            onCheckedChange={field.onChange}
+                            checked={isActive}
+                            disabled={!canMutate || isDefault}
+                            onCheckedChange={(checked) => {
+                              field.onChange(checked)
+                              if (!checked) form.setValue('replaceOtherDirectProfiles', false)
+                            }}
                           />
                         </FormControl>
                       </FormItem>
@@ -422,6 +433,7 @@ export function WindowsConfigEditorPage({ profileId, isNew = false }: WindowsCon
                             id="windows-config-is-default"
                             label={t('windowsConfigurations.form.isDefault')}
                             hint={t('windowsConfigurations.form.isDefaultHint')}
+                            disabled={!canMutate}
                             checked={field.value}
                             onCheckedChange={(checked) => {
                               field.onChange(checked)
@@ -444,6 +456,7 @@ export function WindowsConfigEditorPage({ profileId, isNew = false }: WindowsCon
                             id="windows-config-is-post-enrollment-default"
                             label={t('windowsConfigurations.form.isPostEnrollmentDefault')}
                             hint={t('windowsConfigurations.form.isPostEnrollmentDefaultHint')}
+                            disabled={!canMutate}
                             checked={field.value}
                             onCheckedChange={(checked) => {
                               field.onChange(checked)
@@ -461,7 +474,7 @@ export function WindowsConfigEditorPage({ profileId, isNew = false }: WindowsCon
             </TabsContent>
 
             <TabsContent value="deviceRestrictions" className="mt-0">
-              <Card className="border-zinc-700/80 shadow-none">
+              <Card>
                 <CardHeader>
                   <CardTitle>{t('windowsConfigurations.editor.deviceRestrictionsTitle')}</CardTitle>
                   <CardDescription>{t('windowsConfigurations.editor.deviceRestrictionsDescription')}</CardDescription>
@@ -471,7 +484,7 @@ export function WindowsConfigEditorPage({ profileId, isNew = false }: WindowsCon
                     control={form.control}
                     enabledPresetIds={enabledQuickPolicyIds}
                     onPresetsChange={setEnabledQuickPolicyIds}
-                    disabled={isPending}
+                    disabled={!canMutate || isPending}
                   />
                 </CardContent>
               </Card>
@@ -487,7 +500,7 @@ export function WindowsConfigEditorPage({ profileId, isNew = false }: WindowsCon
                   <WindowsRegistryPoliciesEditor
                     policies={registryPolicies}
                     onChange={setRegistryPolicies}
-                    disabled={isPending}
+                    disabled={!canMutate || isPending}
                   />
                 </CardContent>
               </Card>
@@ -510,7 +523,7 @@ export function WindowsConfigEditorPage({ profileId, isNew = false }: WindowsCon
                             apps={softwareAppsQuery.data ?? []}
                             assignments={field.value}
                             onChange={field.onChange}
-                            disabled={isPending || softwareAppsQuery.isLoading}
+                            disabled={!canMutate || isPending || softwareAppsQuery.isLoading}
                           />
                         </FormControl>
                       </FormItem>
@@ -531,7 +544,7 @@ export function WindowsConfigEditorPage({ profileId, isNew = false }: WindowsCon
                     files={storedFilesQuery.data ?? []}
                     rules={fileDeploymentRules}
                     onChange={setFileDeploymentRules}
-                    disabled={isPending || storedFilesQuery.isLoading}
+                    disabled={!canMutate || isPending || storedFilesQuery.isLoading}
                   />
                 </CardContent>
               </Card>
@@ -541,7 +554,9 @@ export function WindowsConfigEditorPage({ profileId, isNew = false }: WindowsCon
               <Card>
                 <CardHeader>
                   <CardTitle>{t('windowsConfigurations.form.assignments')}</CardTitle>
-                  <CardDescription>{t('windowsConfigurations.assignments.hint')}</CardDescription>
+                  <CardDescription>
+                    {t(isActive ? 'windowsConfigurations.assignments.hint' : 'windowsConfigurations.assignments.draft')}
+                  </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-6">
                   <FormField
@@ -556,7 +571,7 @@ export function WindowsConfigEditorPage({ profileId, isNew = false }: WindowsCon
                             options={groupOptions}
                             selectedIds={field.value}
                             onChange={field.onChange}
-                            disabled={isPending || groupsQuery.isLoading}
+                            disabled={!canMutate || isPending || groupsQuery.isLoading}
                             emptyLabel={t('windowsConfigurations.assignments.noGroups')}
                           />
                         </FormControl>
@@ -574,18 +589,30 @@ export function WindowsConfigEditorPage({ profileId, isNew = false }: WindowsCon
                             label={t('windowsConfigurations.assignments.devices')}
                             options={deviceOptions}
                             selectedIds={field.value}
-                            onChange={field.onChange}
-                            disabled={isPending || devicesQuery.isLoading}
+                            onChange={(ids) => {
+                              form.setValue('replaceOtherDirectProfiles', false)
+                              field.onChange(ids)
+                            }}
+                            disabled={!canMutate || isPending || devicesQuery.isLoading}
                             emptyLabel={t('windowsConfigurations.assignments.noDevices')}
                           />
                         </FormControl>
                       </FormItem>
                     )}
                   />
+                  {isActive && deviceIds.length > 0 && (
+                    <BoolField
+                      id="windows-config-replace-direct"
+                      label={t('windowsConfigurations.assignments.replace')}
+                      hint={t('windowsConfigurations.assignments.replaceHint', { count: deviceIds.length })}
+                      checked={form.watch('replaceOtherDirectProfiles')}
+                      onCheckedChange={(checked) => form.setValue('replaceOtherDirectProfiles', checked)}
+                      disabled={!canMutate || isPending}
+                    />
+                  )}
                 </CardContent>
               </Card>
             </TabsContent>
-            </div>
           </Tabs>
         </form>
       </Form>

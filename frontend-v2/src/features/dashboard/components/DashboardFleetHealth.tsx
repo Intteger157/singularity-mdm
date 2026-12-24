@@ -1,162 +1,55 @@
 import { useTranslation } from 'react-i18next'
-import type { FleetHealthBucket } from '@/features/dashboard/lib/dashboard-metrics'
-import { dashboardEnterClass, dashboardSectionClass } from '@/features/dashboard/lib/dashboard-styles'
+import type { DashboardMetrics } from '@/features/dashboard/lib/dashboard-metrics'
+import { dashboardTitleClass, statusColor } from '@/features/dashboard/lib/dashboard-styles'
 import { cn } from '@/lib/utils'
 
-const BUCKET_STYLES: Record<
-  FleetHealthBucket['key'],
-  { bar: string; dot: string; ring: string }
-> = {
-  healthy: {
-    bar: 'bg-emerald-500/85',
-    dot: 'bg-emerald-500',
-    ring: 'stroke-emerald-500/85',
-  },
-  atRisk: {
-    bar: 'bg-amber-500/85',
-    dot: 'bg-amber-500',
-    ring: 'stroke-amber-500/85',
-  },
-  offline: {
-    bar: 'bg-slate-600/90',
-    dot: 'bg-slate-500',
-    ring: 'stroke-slate-500/85',
-  },
-  notEnrolled: {
-    bar: 'bg-zinc-700/90',
-    dot: 'bg-zinc-600',
-    ring: 'stroke-zinc-600/85',
-  },
-}
-
-interface DashboardFleetHealthProps {
-  buckets: FleetHealthBucket[]
-  total: number
-}
-
-export function DashboardFleetHealth({ buckets, total }: DashboardFleetHealthProps) {
-  const { t } = useTranslation()
-
-  const labelFor = (key: FleetHealthBucket['key']) => t(`dashboard.fleetHealth.${key}`)
+export function DashboardFleetHealth({ metrics }: { metrics: DashboardMetrics }) {
+  const { t, i18n } = useTranslation()
+  const { total, fleetHealth } = metrics
+  const integer = new Intl.NumberFormat(i18n.language)
+  const percent = new Intl.NumberFormat(i18n.language, { style: 'percent', maximumFractionDigits: 1 })
+  const gap = fleetHealth.filter(({ count }) => count > 0).length > 1 ? 0.65 : 0
 
   return (
-    <section className={cn(dashboardSectionClass(), dashboardEnterClass(3))}>
-      <div className="mb-6">
-        <h2 className="text-lg font-semibold tracking-tight">{t('dashboard.fleetHealth.title')}</h2>
-        <p className="mt-1 text-sm text-muted-foreground">{t('dashboard.fleetHealth.description')}</p>
-      </div>
-
-      {total <= 0 ? (
-        <p className="text-sm text-muted-foreground">{t('dashboard.empty.noDevices')}</p>
-      ) : (
-        <div className="grid gap-8 lg:grid-cols-[220px_1fr] lg:items-center">
-          <FleetHealthRing
-            buckets={buckets}
-            total={total}
-            totalLabel={t('dashboard.fleetHealth.totalLabel')}
-          />
-
-          <div className="space-y-5">
-            <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-muted/40 dark:bg-white/5">
-              {buckets.map((bucket) => {
-                if (bucket.count <= 0) {
-                  return null
-                }
-                const style = BUCKET_STYLES[bucket.key]
-                return (
-                  <div
-                    key={bucket.key}
-                    className={cn('h-full transition-[width] duration-500', style.bar)}
-                    style={{ width: `${bucket.percent}%` }}
-                  />
-                )
-              })}
+    <section className="@container flex h-full min-w-0 flex-col gap-3 p-4 @min-[58rem]/overview:p-5">
+      <h2 className={dashboardTitleClass}>{t('dashboard.statusTitle')}</h2>
+      <div className="flex flex-1 flex-col items-center justify-center gap-3 @min-[18rem]:flex-row @min-[22rem]:gap-4 @md:gap-8">
+        <div className="relative grid size-24 shrink-0 place-items-center @min-[20rem]:size-28 @min-[22rem]:size-32 @md:size-36">
+          <svg viewBox="0 0 100 100" className="absolute inset-0 size-full -rotate-90" aria-hidden>
+            {fleetHealth.map(({ code, count }, index) => {
+              if (!count) return null
+              const offset = fleetHealth.slice(0, index).reduce((sum, item) => sum + item.count, 0)
+              const length = count * 100 / total
+              return (
+                <circle
+                  key={code} cx="50" cy="50" r="44" pathLength="100"
+                  fill="none" stroke="currentColor" strokeWidth="9" className={statusColor[code]}
+                  strokeDasharray={`${length - Math.min(gap, length / 3)} 100`}
+                  strokeDashoffset={-offset * 100 / total}
+                />
+              )
+            })}
+          </svg>
+          <div className="text-center">
+            <div className={cn('font-semibold tracking-tight tabular-nums', total >= 100000 ? 'text-sm @min-[22rem]:text-lg' : 'text-xl @min-[22rem]:text-2xl')}>
+              {integer.format(total)}
             </div>
-
-            <div className="grid gap-3 sm:grid-cols-2">
-              {buckets.map((bucket) => {
-                const style = BUCKET_STYLES[bucket.key]
-                return (
-                  <div
-                    key={bucket.key}
-                    className="flex items-center justify-between gap-3 rounded-lg border border-border/60 px-3 py-2.5 dark:border-[#242424]"
-                  >
-                    <div className="flex min-w-0 items-center gap-2.5">
-                      <span className={cn('size-2 shrink-0 rounded-full', style.dot)} />
-                      <span className="truncate text-sm text-muted-foreground">
-                        {labelFor(bucket.key)}
-                      </span>
-                    </div>
-                    <span className="shrink-0 text-sm font-semibold tabular-nums text-foreground">
-                      {bucket.count}
-                      <span className="ml-1.5 font-normal text-muted-foreground">
-                        ({bucket.percent}%)
-                      </span>
-                    </span>
-                  </div>
-                )
-              })}
-            </div>
+            <div className="text-xs text-muted-foreground">{t('dashboard.fleetTotal')}</div>
           </div>
         </div>
-      )}
-    </section>
-  )
-}
-
-function FleetHealthRing({
-  buckets,
-  total,
-  totalLabel,
-}: {
-  buckets: FleetHealthBucket[]
-  total: number
-  totalLabel: string
-}) {
-  const radius = 54
-  const circumference = 2 * Math.PI * radius
-  let offset = 0
-
-  return (
-    <div className="relative mx-auto flex size-44 items-center justify-center">
-      <svg viewBox="0 0 128 128" className="size-full -rotate-90">
-        <circle
-          cx="64"
-          cy="64"
-          r={radius}
-          fill="none"
-          className="stroke-muted/30 dark:stroke-white/5"
-          strokeWidth="12"
-        />
-        {buckets.map((bucket) => {
-          if (bucket.count <= 0 || total <= 0) {
-            return null
-          }
-          const segment = (bucket.count / total) * circumference
-          const dasharray = `${segment} ${circumference - segment}`
-          const dashoffset = -offset
-          offset += segment
-          const style = BUCKET_STYLES[bucket.key]
-          return (
-            <circle
-              key={bucket.key}
-              cx="64"
-              cy="64"
-              r={radius}
-              fill="none"
-              className={cn('transition-all duration-500', style.ring)}
-              strokeWidth="12"
-              strokeLinecap="butt"
-              strokeDasharray={dasharray}
-              strokeDashoffset={dashoffset}
-            />
-          )
-        })}
-      </svg>
-      <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-        <span className="text-3xl font-bold tabular-nums">{total}</span>
-        <span className="text-xs text-muted-foreground">{totalLabel}</span>
+        <dl className="grid w-full max-w-80 min-w-0 grid-cols-[1fr_auto_auto] items-center gap-x-2 gap-y-3 text-xs tabular-nums @min-[22rem]:gap-x-3 @min-[22rem]:text-[0.8125rem] @md:text-sm">
+          {fleetHealth.map(({ code, count }) => (
+            <div key={code} className="contents">
+              <dt className="flex items-center gap-2">
+                <span className={cn('size-2 shrink-0 rounded-full bg-current', statusColor[code])} />
+                {t(`devices.status.${code}`)}
+              </dt>
+              <dd className="text-right font-medium">{integer.format(count)}</dd>
+              <dd className="text-right text-muted-foreground">{percent.format(count / total)}</dd>
+            </div>
+          ))}
+        </dl>
       </div>
-    </div>
+    </section>
   )
 }

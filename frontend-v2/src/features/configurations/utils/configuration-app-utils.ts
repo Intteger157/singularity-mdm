@@ -290,4 +290,4 @@ export function buildConfigurationQrUrl(configuration: Configuration): string | 
   return `${base}/qr/${encodeURIComponent(configuration.qrCodeKey!)}`
 }
 
-export { prepareConfigurationForSave, validateConfigurationDraft } from '@/features/configurations/utils/configuration-normalize'
+export { prepareConfigurationForSave, validateConfigurationDraft } from './configuration-normalize.ts'

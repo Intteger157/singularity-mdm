@@ -1,3 +1,4 @@
+import { PAGE_FLAT_CARD_CLASS } from '@/shared/layout/page-layout'
 import type { ReactNode } from 'react'
 import { Link } from '@tanstack/react-router'
 import { usePermissions } from '@/features/auth/hooks/use-permissions'
@@ -30,7 +31,7 @@ export function ConfigurationDesignTab({
   const disabled = saving || (!defaults && draft.useDefaultDesignSettings === true)
 
   return (
-    <Card>
+    <Card className={PAGE_FLAT_CARD_CLASS}>
       <CardHeader>
         <CardTitle>{t(defaults ? 'configurations.defaults.design' : 'configurations.editor.designTitle')}</CardTitle>
         <CardDescription>{t(defaults ? 'configurations.defaults.designHint' : 'configurations.editor.designDescription')}</CardDescription>

@@ -1,17 +1,18 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Loader2, Upload } from 'lucide-react'
+import { Link2, Loader2, Package, Upload } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
+import i18n from '@/shared/lib/i18n'
 import { z } from 'zod'
 import { AppUploadProgress } from '@/features/windows/applications/components/AppUploadProgress'
-import { fetchSoftwareApps, uploadSoftwareApp } from '@/features/windows/applications/api/windows-applications-api'
+import { VersionProfilesDialog } from './VersionProfilesDialog'
+import { createApplicationVersion, fetchSoftwareApps, uploadSoftwareApp } from '@/features/windows/applications/api/windows-applications-api'
 import {
   isSupportedInstaller,
   type UploadProgressState,
 } from '@/features/windows/applications/utils/installer-upload'
 import {
-  useCreateApplicationVersionMutation,
   useCreateSoftwareAppMutation,
   useSoftwareAppsQuery,
 } from '@/features/windows/applications/hooks/use-windows-software-apps'
@@ -23,19 +24,11 @@ import type {
   CreateApplicationVersionPayload,
   SoftwareApp,
   SoftwareAppType,
-  UpdateFrequency,
 } from '@/features/windows/applications/types/software-app'
 import { findSoftwareAppByName } from '@/features/windows/applications/types/software-app'
 import { BoolField } from '@/shared/components/BoolField'
 import { Button } from '@/components/ui/button'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
+import { FlatSelect } from '@/components/ui/flat-select'
 import { Input } from '@/components/ui/input'
 import {
   Form,
@@ -54,7 +47,8 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { WindowsTabs } from '@/features/windows/components/WindowsTabs'
+import { Tabs, TabsContent } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
 import { usePostUploadAssignmentStore } from '@/features/upload/store/post-upload-assignment-store'
@@ -63,7 +57,7 @@ import { toast } from 'sonner'
 const softwareAppFormSchema = z
   .object({
     appType: z.enum(['upload', 'url', 'winget']),
-    name: z.string().trim().min(1, 'required'),
+    name: z.string().trim().min(1, { error: () => i18n.t('devices.form.required') }),
     version: z.string().optional(),
     publisher: z.string().optional(),
     downloadUrl: z.string().optional(),
@@ -76,18 +70,18 @@ const softwareAppFormSchema = z
   .superRefine((data, ctx) => {
     if (data.appType === 'winget') {
       if (!data.wingetId?.trim()) {
-        ctx.addIssue({ code: 'custom', message: 'required', path: ['wingetId'] })
+        ctx.addIssue({ code: 'custom', message: i18n.t('devices.form.required'), path: ['wingetId'] })
       }
       return
     }
 
     const downloadUrl = data.downloadUrl?.trim() ?? ''
     if (!downloadUrl) {
-      ctx.addIssue({ code: 'custom', message: 'required', path: ['downloadUrl'] })
+      ctx.addIssue({ code: 'custom', message: i18n.t('devices.form.required'), path: ['downloadUrl'] })
       return
     }
     if (!z.string().url().safeParse(downloadUrl).success) {
-      ctx.addIssue({ code: 'custom', message: 'invalidUrl', path: ['downloadUrl'] })
+      ctx.addIssue({ code: 'custom', message: i18n.t('windowsAppCatalog.form.invalidUrl'), path: ['downloadUrl'] })
     }
   })
   .superRefine((data, ctx) => {
@@ -95,7 +89,7 @@ const softwareAppFormSchema = z
       return
     }
     if (!data.updateFrequency) {
-      ctx.addIssue({ code: 'custom', message: 'required', path: ['updateFrequency'] })
+      ctx.addIssue({ code: 'custom', message: i18n.t('devices.form.required'), path: ['updateFrequency'] })
     }
   })
 
@@ -136,17 +130,14 @@ function supportsUpdatePolicy(appType: SoftwareAppType): boolean {
 export function SoftwareAppFormSheet({ open, onOpenChange, onCreated }: SoftwareAppFormSheetProps) {
   const { t } = useTranslation()
   const createMutation = useCreateSoftwareAppMutation()
-  const versionMutation = useCreateApplicationVersionMutation()
   const appsQuery = useSoftwareAppsQuery(open)
   const fileInputRef = useRef<HTMLInputElement>(null)
-  const pendingVersionPayloadRef = useRef<CreateApplicationVersionPayload | null>(null)
   const [uploading, setUploading] = useState(false)
   const [uploadProgress, setUploadProgress] = useState<UploadProgressState | null>(null)
   const [isDragging, setIsDragging] = useState(false)
   const [downloadUrlLocked, setDownloadUrlLocked] = useState(false)
   const [detectedInstallArgs, setDetectedInstallArgs] = useState('')
-  const [duplicateDialogOpen, setDuplicateDialogOpen] = useState(false)
-  const [duplicateApp, setDuplicateApp] = useState<SoftwareApp | null>(null)
+  const [pendingVersion, setPendingVersion] = useState<{ app: SoftwareApp; payload: CreateApplicationVersionPayload } | null>(null)
 
   const form = useForm<SoftwareAppFormValues>({
     resolver: zodResolver(softwareAppFormSchema),
@@ -167,7 +158,7 @@ export function SoftwareAppFormSheet({ open, onOpenChange, onCreated }: Software
     [appsQuery.data, appName],
   )
 
-  const isSaving = createMutation.isPending || versionMutation.isPending
+  const isSaving = createMutation.isPending
 
   useEffect(() => {
     if (open) {
@@ -177,9 +168,7 @@ export function SoftwareAppFormSheet({ open, onOpenChange, onCreated }: Software
       setIsDragging(false)
       setDownloadUrlLocked(false)
       setDetectedInstallArgs('')
-      setDuplicateDialogOpen(false)
-      setDuplicateApp(null)
-      pendingVersionPayloadRef.current = null
+      setPendingVersion(null)
       if (fileInputRef.current) {
         fileInputRef.current.value = ''
       }
@@ -203,39 +192,6 @@ export function SoftwareAppFormSheet({ open, onOpenChange, onCreated }: Software
         supportsUpdatePolicy(values.appType) && values.autoUpdate
           ? values.updateFrequency
           : undefined,
-    }
-  }
-
-  const addVersionToApp = async (app: SoftwareApp, payload: CreateApplicationVersionPayload) => {
-    await versionMutation.mutateAsync({ appId: app.id, payload })
-    toast.success(
-      t('windowsAppCatalog.form.versionAdded', {
-        name: app.name,
-        version: payload.version ?? DEFAULT_APP_VERSION,
-      }),
-    )
-    onOpenChange(false)
-    onCreated?.(app.id)
-  }
-
-  const openDuplicateVersionDialog = (app: SoftwareApp, payload: CreateApplicationVersionPayload) => {
-    pendingVersionPayloadRef.current = payload
-    setDuplicateApp(app)
-    setDuplicateDialogOpen(true)
-  }
-
-  const handleConfirmAddVersion = async () => {
-    if (!duplicateApp || !pendingVersionPayloadRef.current) {
-      return
-    }
-
-    try {
-      await addVersionToApp(duplicateApp, pendingVersionPayloadRef.current)
-      setDuplicateDialogOpen(false)
-      setDuplicateApp(null)
-      pendingVersionPayloadRef.current = null
-    } catch (error) {
-      toast.error(getWindowsApiErrorMessage(error, t('windowsAppCatalog.form.error')))
     }
   }
 
@@ -297,7 +253,7 @@ export function SoftwareAppFormSheet({ open, onOpenChange, onCreated }: Software
     const trimmedName = values.name.trim()
 
     if (existingApp) {
-      openDuplicateVersionDialog(existingApp, versionPayload)
+      setPendingVersion({ app: existingApp, payload: versionPayload })
       return
     }
 
@@ -318,7 +274,7 @@ export function SoftwareAppFormSheet({ open, onOpenChange, onCreated }: Software
           const apps = await fetchSoftwareApps()
           const matchedApp = findSoftwareAppByName(apps, trimmedName)
           if (matchedApp) {
-            openDuplicateVersionDialog(matchedApp, versionPayload)
+            setPendingVersion({ app: matchedApp, payload: versionPayload })
             return
           }
         } catch {
@@ -339,9 +295,9 @@ export function SoftwareAppFormSheet({ open, onOpenChange, onCreated }: Software
       name="downloadUrl"
       render={({ field }) => (
         <FormItem>
-          <FormLabel>{t('windowsAppCatalog.form.downloadUrl')}</FormLabel>
+          <FormLabel htmlFor="new-app-downloadUrl">{t('windowsAppCatalog.form.downloadUrl')}</FormLabel>
           <FormControl>
-            <Input {...field} autoComplete="off" readOnly={downloadUrlLocked} />
+            <Input id="new-app-downloadUrl" {...field} autoComplete="off" readOnly={downloadUrlLocked} />
           </FormControl>
           <FormMessage />
         </FormItem>
@@ -374,16 +330,17 @@ export function SoftwareAppFormSheet({ open, onOpenChange, onCreated }: Software
           name="updateFrequency"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>{t('windowsAppCatalog.form.updateFrequency')}</FormLabel>
+              <FormLabel htmlFor="app-update-frequency">{t('windowsAppCatalog.form.updateFrequency')}</FormLabel>
               <FormControl>
-                <select
-                  className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                <FlatSelect
+                  id="app-update-frequency"
                   value={field.value ?? 'daily'}
-                  onChange={(event) => field.onChange(event.target.value as UpdateFrequency)}
-                >
-                  <option value="daily">{t('windowsAppCatalog.form.updateFrequencyDaily')}</option>
-                  <option value="weekly">{t('windowsAppCatalog.form.updateFrequencyWeekly')}</option>
-                </select>
+                  onChange={field.onChange}
+                  options={[
+                    { value: 'daily', label: t('windowsAppCatalog.form.updateFrequencyDaily') },
+                    { value: 'weekly', label: t('windowsAppCatalog.form.updateFrequencyWeekly') },
+                  ]}
+                />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -399,9 +356,9 @@ export function SoftwareAppFormSheet({ open, onOpenChange, onCreated }: Software
       name="wingetId"
       render={({ field }) => (
         <FormItem>
-          <FormLabel>{t('windowsAppCatalog.form.wingetId')}</FormLabel>
+          <FormLabel htmlFor="new-app-wingetId">{t('windowsAppCatalog.form.wingetId')}</FormLabel>
           <FormControl>
-            <Input {...field} autoComplete="off" placeholder="Google.Chrome" />
+            <Input id="new-app-wingetId" {...field} autoComplete="off" placeholder="Google.Chrome" />
           </FormControl>
           <p className="text-xs text-muted-foreground">{t('windowsAppCatalog.form.wingetIdHint')}</p>
           <FormMessage />
@@ -478,7 +435,9 @@ export function SoftwareAppFormSheet({ open, onOpenChange, onCreated }: Software
           </>
         )}
       </div>
-      {downloadUrlLocked ? downloadUrlField : null}
+      {downloadUrlLocked ? downloadUrlField : form.formState.errors.downloadUrl && (
+        <p role="alert" className="text-sm text-destructive">{t('windowsAppCatalog.form.fileRequired')}</p>
+      )}
     </>
   )
 
@@ -488,7 +447,7 @@ export function SoftwareAppFormSheet({ open, onOpenChange, onCreated }: Software
         side="right"
         className="flex w-full flex-col overflow-hidden data-[side=right]:w-full data-[side=right]:sm:max-w-4xl"
       >
-        <SheetHeader>
+        <SheetHeader className="shrink-0 pr-12 pb-0">
           <SheetTitle>{t('windowsAppCatalog.form.createTitle')}</SheetTitle>
           <SheetDescription>{t('windowsAppCatalog.form.createDescription')}</SheetDescription>
         </SheetHeader>
@@ -496,31 +455,28 @@ export function SoftwareAppFormSheet({ open, onOpenChange, onCreated }: Software
         <Form {...form}>
           <form
             onSubmit={(event) => void handleSubmit(event)}
-            className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pb-6"
+            className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pb-2"
           >
             <Tabs value={appType} onValueChange={handleAppTypeChange}>
-              <TabsList className="w-full">
-                <TabsTrigger value="upload" className="flex-1">
-                  {t('windowsAppCatalog.form.sourceUploadFile')}
-                </TabsTrigger>
-                <TabsTrigger value="url" className="flex-1">
-                  {t('windowsAppCatalog.form.sourceDirectUrl')}
-                </TabsTrigger>
-                <TabsTrigger value="winget" className="flex-1">
-                  {t('windowsAppCatalog.form.sourceWinget')}
-                </TabsTrigger>
-              </TabsList>
+              <WindowsTabs
+                label={t('windowsAppCatalog.form.createTitle')}
+                tabs={[
+                  { value: 'upload', label: t('windowsAppCatalog.form.sourceUploadFile'), icon: Upload },
+                  { value: 'url', label: t('windowsAppCatalog.form.sourceDirectUrl'), icon: Link2 },
+                  { value: 'winget', label: t('windowsAppCatalog.form.sourceWinget'), icon: Package },
+                ]}
+              />
 
-              <TabsContent value="upload" className="mt-4 space-y-4">
+              <TabsContent value="upload" className="mt-2 space-y-4">
                 {uploadZone}
               </TabsContent>
 
-              <TabsContent value="url" className="mt-4 space-y-4">
+              <TabsContent value="url" className="mt-2 space-y-4">
                 {downloadUrlField}
                 {updatePolicySection}
               </TabsContent>
 
-              <TabsContent value="winget" className="mt-4 space-y-4">
+              <TabsContent value="winget" className="mt-2 space-y-4">
                 {wingetField}
                 {updatePolicySection}
               </TabsContent>
@@ -531,9 +487,9 @@ export function SoftwareAppFormSheet({ open, onOpenChange, onCreated }: Software
               name="name"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>{t('windowsAppCatalog.form.name')}</FormLabel>
+                  <FormLabel htmlFor="new-app-name">{t('windowsAppCatalog.form.name')}</FormLabel>
                   <FormControl>
-                    <Input {...field} autoComplete="off" />
+                    <Input id="new-app-name" {...field} autoComplete="off" />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -544,11 +500,16 @@ export function SoftwareAppFormSheet({ open, onOpenChange, onCreated }: Software
               name="publisher"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>{t('windowsAppCatalog.form.publisher')}</FormLabel>
+                  <FormLabel htmlFor="new-app-publisher">{t('windowsAppCatalog.form.publisher')}</FormLabel>
                   <FormControl>
-                    <Input {...field} autoComplete="off" placeholder={t('windowsAppCatalog.form.autoDetectPlaceholder')} />
+                    <Input
+                      id="new-app-publisher"
+                      {...field}
+                      autoComplete="off"
+                      placeholder={appType === 'upload' ? t('windowsAppCatalog.form.autoDetectPlaceholder') : undefined}
+                    />
                   </FormControl>
-                  <FormDescription>{t('windowsAppCatalog.form.publisherHint')}</FormDescription>
+                  {appType === 'upload' && <FormDescription>{t('windowsAppCatalog.form.publisherHint')}</FormDescription>}
                   <FormMessage />
                 </FormItem>
               )}
@@ -558,11 +519,16 @@ export function SoftwareAppFormSheet({ open, onOpenChange, onCreated }: Software
               name="version"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>{t('windowsAppCatalog.form.version')}</FormLabel>
+                  <FormLabel htmlFor="new-app-version">{t('windowsAppCatalog.form.version')}</FormLabel>
                   <FormControl>
-                    <Input {...field} autoComplete="off" placeholder={t('windowsAppCatalog.form.autoDetectPlaceholder')} />
+                    <Input
+                      id="new-app-version"
+                      {...field}
+                      autoComplete="off"
+                      placeholder={appType === 'upload' ? t('windowsAppCatalog.form.autoDetectPlaceholder') : undefined}
+                    />
                   </FormControl>
-                  <FormDescription>{t('windowsAppCatalog.form.versionHint')}</FormDescription>
+                  {appType === 'upload' && <FormDescription>{t('windowsAppCatalog.form.versionHint')}</FormDescription>}
                   <FormMessage />
                 </FormItem>
               )}
@@ -596,9 +562,9 @@ export function SoftwareAppFormSheet({ open, onOpenChange, onCreated }: Software
                     name="installArgs"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>{t('windowsAppCatalog.form.installArgs')}</FormLabel>
+                        <FormLabel htmlFor="new-app-installArgs">{t('windowsAppCatalog.form.installArgs')}</FormLabel>
                         <FormControl>
-                          <Textarea {...field} rows={3} placeholder={installArgsPlaceholder} />
+                          <Textarea id="new-app-installArgs" {...field} rows={3} placeholder={installArgsPlaceholder} />
                         </FormControl>
                         <div className="space-y-1 text-xs text-muted-foreground">
                           <p>{t('windowsAppCatalog.form.installArgsHintMsi')}</p>
@@ -628,7 +594,7 @@ export function SoftwareAppFormSheet({ open, onOpenChange, onCreated }: Software
               </div>
             ) : null}
 
-            <SheetFooter className="mt-auto shrink-0 px-0 pt-2">
+            <SheetFooter className="mt-auto shrink-0 px-0 pt-2 sm:flex-row sm:justify-end">
               <Button
                 type="button"
                 variant="outline"
@@ -647,32 +613,28 @@ export function SoftwareAppFormSheet({ open, onOpenChange, onCreated }: Software
         </Form>
       </SheetContent>
 
-      <Dialog open={duplicateDialogOpen} onOpenChange={setDuplicateDialogOpen}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>{t('windowsAppCatalog.form.existingAppTitle')}</DialogTitle>
-            <DialogDescription>
-              {t('windowsAppCatalog.form.existingAppDescription', {
-                name: duplicateApp?.name ?? appName.trim(),
-                version: normalizeAppVersion(appVersion),
-              })}
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setDuplicateDialogOpen(false)}
-              disabled={versionMutation.isPending}
-            >
-              {t('common.cancel')}
-            </Button>
-            <Button type="button" onClick={() => void handleConfirmAddVersion()} disabled={versionMutation.isPending}>
-              {t('windowsAppCatalog.form.addVersionConfirm')}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {open && pendingVersion && (
+        <VersionProfilesDialog
+          appId={pendingVersion.app.id}
+          description={t('windowsAppCatalog.form.existingAppDescription', {
+            name: pendingVersion.app.name,
+            version: pendingVersion.payload.version,
+          })}
+          onCancel={() => setPendingVersion(null)}
+          onPublish={async (profilePlan) => {
+            await createApplicationVersion(pendingVersion.app.id, { ...pendingVersion.payload, profilePlan })
+          }}
+          onPublished={() => {
+            toast.success(t('windowsAppCatalog.form.versionAdded', {
+              name: pendingVersion.app.name,
+              version: pendingVersion.payload.version,
+            }))
+            setPendingVersion(null)
+            onOpenChange(false)
+            onCreated?.(pendingVersion.app.id)
+          }}
+        />
+      )}
     </Sheet>
   )
 }

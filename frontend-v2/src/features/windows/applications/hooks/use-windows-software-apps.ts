@@ -2,7 +2,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   assignConfigProfileApps,
   assignDeviceApp,
-  createApplicationVersion,
   createSoftwareApp,
   deleteApplicationVersion,
   deleteSoftwareApp,
@@ -17,7 +16,6 @@ import {
 import type {
   AssignDeviceAppPayload,
   CreateApplicationPayload,
-  CreateApplicationVersionPayload,
   ProfileAppsPayload,
   UpdateApplicationPayload,
   UpdateApplicationVersionPayload,
@@ -65,18 +63,6 @@ export function useUpdateSoftwareAppMutation() {
     onSuccess: async (_data, variables) => {
       await queryClient.invalidateQueries({ queryKey: windowsSoftwareAppQueryKeys.all })
       await queryClient.invalidateQueries({ queryKey: windowsSoftwareAppQueryKeys.detail(variables.id) })
-    },
-  })
-}
-
-export function useCreateApplicationVersionMutation() {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: ({ appId, payload }: { appId: number; payload: CreateApplicationVersionPayload }) =>
-      createApplicationVersion(appId, payload),
-    onSuccess: async (_data, variables) => {
-      await queryClient.invalidateQueries({ queryKey: windowsSoftwareAppQueryKeys.all })
-      await queryClient.invalidateQueries({ queryKey: windowsSoftwareAppQueryKeys.detail(variables.appId) })
     },
   })
 }

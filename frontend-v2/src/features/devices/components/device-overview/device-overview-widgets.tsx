@@ -34,7 +34,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { ManagementTabs } from '@/shared/components/ManagementTabs'
+import { Tabs, TabsContent } from '@/components/ui/tabs'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import type { DeviceView } from '@/shared/api/types/device'
 import type { DeviceDiskVolume, WindowsUpdateItem } from '@/shared/api/types/device-detail'
@@ -88,7 +89,7 @@ export function CpuOverviewField({ device, na = NA }: { device: DeviceView; na?:
         }
       />
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] overflow-y-auto wrap-anywhere sm:max-w-md">
           <DialogHeader>
             <DialogTitle>{t('deviceDetail.cpuDialog.title')}</DialogTitle>
           </DialogHeader>
@@ -253,7 +254,7 @@ export function AntivirusOverviewStatus({ device, na = NA }: { device: DeviceVie
         }
       />
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="sm:max-w-lg">
+        <DialogContent className="max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] overflow-y-auto wrap-anywhere sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>{t('deviceDetail.antivirusDialog.title')}</DialogTitle>
           </DialogHeader>
@@ -383,15 +384,18 @@ export function WindowsUpdateOverviewStatus({
         }
       />
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="sm:max-w-2xl">
+        <DialogContent className="max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] overflow-y-auto wrap-anywhere sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>{t('deviceDetail.windowsUpdateDialog.title')}</DialogTitle>
           </DialogHeader>
           <Tabs defaultValue="pending">
-            <TabsList>
-              <TabsTrigger value="pending">{t('deviceDetail.windowsUpdateDialog.pendingTab')}</TabsTrigger>
-              <TabsTrigger value="installed">{t('deviceDetail.windowsUpdateDialog.installedTab')}</TabsTrigger>
-            </TabsList>
+            <ManagementTabs
+              label={t('deviceDetail.tabs.overview')}
+              tabs={[
+                { value: 'pending', label: t('deviceDetail.windowsUpdateDialog.pendingTab'), icon: Download },
+                { value: 'installed', label: t('deviceDetail.windowsUpdateDialog.installedTab'), icon: FileText },
+              ]}
+            />
             <TabsContent value="pending" className="mt-4">
               <WindowsUpdateTable
                 emptyLabel={t('deviceDetail.windowsUpdateDialog.noPending')}

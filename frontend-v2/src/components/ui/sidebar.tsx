@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { useTranslation } from "react-i18next"
 import { mergeProps } from "@base-ui/react/merge-props"
 import { useRender } from "@base-ui/react/use-render"
 import { cva, type VariantProps } from "class-variance-authority"
@@ -54,7 +55,7 @@ function useSidebar() {
 }
 
 function SidebarProvider({
-  defaultOpen = true,
+  defaultOpen,
   open: openProp,
   onOpenChange: setOpenProp,
   className,
@@ -71,7 +72,9 @@ function SidebarProvider({
 
   // This is the internal state of the sidebar.
   // We use openProp and setOpenProp for control from outside the component.
-  const [_open, _setOpen] = React.useState(defaultOpen)
+  const [_open, _setOpen] = React.useState(() =>
+    defaultOpen ?? (typeof document === "undefined" || !document.cookie.split("; ").includes(`${SIDEBAR_COOKIE_NAME}=false`))
+  )
   const open = openProp ?? _open
   const setOpen = React.useCallback(
     (value: boolean | ((value: boolean) => boolean)) => {
@@ -97,7 +100,13 @@ function SidebarProvider({
   React.useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (
-        event.key === SIDEBAR_KEYBOARD_SHORTCUT &&
+        !event.defaultPrevented &&
+        !event.repeat &&
+        !event.shiftKey &&
+        !event.altKey &&
+        (event.key === SIDEBAR_KEYBOARD_SHORTCUT || event.code === "KeyB") &&
+        !(event.target instanceof HTMLElement && (event.target.isContentEditable || event.target.matches("input, textarea, select"))) &&
+        !document.querySelector('[role="alertdialog"], [role="menu"], [role="dialog"]:not([data-mobile])') &&
         (event.metaKey || event.ctrlKey)
       ) {
         event.preventDefault()
@@ -163,6 +172,7 @@ function Sidebar({
   collapsible?: "offcanvas" | "icon" | "none"
 }) {
   const { isMobile, state, openMobile, setOpenMobile } = useSidebar()
+  const { t } = useTranslation()
 
   if (collapsible === "none") {
     return (
@@ -197,8 +207,8 @@ function Sidebar({
           side={side}
         >
           <SheetHeader className="sr-only">
-            <SheetTitle>Sidebar</SheetTitle>
-            <SheetDescription>Displays the mobile sidebar.</SheetDescription>
+            <SheetTitle>{t("nav.navigation")}</SheetTitle>
+            <SheetDescription>{t("app.title")}</SheetDescription>
           </SheetHeader>
           <div className="flex h-full w-full flex-col">{children}</div>
         </SheetContent>

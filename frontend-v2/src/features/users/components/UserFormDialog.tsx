@@ -13,7 +13,8 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { NativeSelect } from '@/components/ui/native-select'
+import { FormSelect } from '@/shared/components/FormSelect'
+import { SecretInput } from '@/shared/components/SecretInput'
 import { toast } from 'sonner'
 
 interface UserFormDialogProps {
@@ -43,19 +44,15 @@ export function UserFormDialog({ open, onOpenChange, user }: UserFormDialogProps
     setName(user?.name ?? '')
     setEmail(user?.email ?? '')
     setPassword('')
-    setRoleId(user?.userRole?.id ?? rolesQuery.data?.[0]?.id ?? 0)
-  }, [open, user, rolesQuery.data])
+    setRoleId(user?.userRole?.id ?? 0)
+  }, [open, user])
 
   const roles = rolesQuery.data ?? []
-  const canSave = login.trim().length > 0 && roleId > 0 && (isEdit || password.length > 0)
+  const role = roles.find((item) => item.id === roleId)
+  const canSave = !rolesQuery.isError && login.trim().length > 0 && role && (isEdit || password.length > 0)
 
   const handleSave = async () => {
     if (!canSave) {
-      return
-    }
-
-    const role = roles.find((r) => r.id === roleId)
-    if (!role) {
       return
     }
 
@@ -79,17 +76,25 @@ export function UserFormDialog({ open, onOpenChange, user }: UserFormDialogProps
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto wrap-anywhere sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{isEdit ? t('users.form.editTitle') : t('users.form.addTitle')}</DialogTitle>
           <DialogDescription>{t('users.form.description')}</DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-4">
+        <form
+          id="user-account-form"
+          className="space-y-4"
+          onSubmit={(event) => {
+            event.preventDefault()
+            if (!upsertMutation.isPending) void handleSave()
+          }}
+        >
           <div className="space-y-2">
             <Label htmlFor="user-login">{t('users.form.loginLabel')}</Label>
             <Input
               id="user-login"
+              required
               value={login}
               onChange={(e) => setLogin(e.target.value)}
               autoComplete="off"
@@ -114,46 +119,44 @@ export function UserFormDialog({ open, onOpenChange, user }: UserFormDialogProps
               autoComplete="off"
             />
           </div>
-          <div className="space-y-2">
-            <Label htmlFor="user-role">{t('users.form.roleLabel')}</Label>
-            <NativeSelect
-              id="user-role"
-              value={roleId ? String(roleId) : ''}
-              disabled={rolesQuery.isLoading || roles.length === 0}
-              onChange={(e) => setRoleId(Number(e.target.value))}
-            >
-              <option value="" disabled>
-                {t('users.form.selectRole')}
-              </option>
-              {roles.map((role) => (
-                <option key={role.id} value={role.id}>
-                  {role.name}
-                </option>
-              ))}
-            </NativeSelect>
-          </div>
+          <FormSelect
+            id="user-role"
+            label={t('users.form.roleLabel')}
+            value={roleId}
+            options={roles.flatMap((item) => item.id ? [{ value: item.id, label: item.name }] : [])}
+            disabled={rolesQuery.isLoading || rolesQuery.isError || roles.length === 0}
+            placeholder={rolesQuery.isLoading ? t('common.loading') : t('users.form.selectRole')}
+            onChange={(value) => setRoleId(Number(value))}
+          />
+          {rolesQuery.isError ? (
+            <div role="alert" className="flex items-center justify-between gap-2 text-destructive">
+              {t('common.loadError')}
+              <Button type="button" variant="outline" onClick={() => void rolesQuery.refetch()}>{t('common.retry')}</Button>
+            </div>
+          ) : !rolesQuery.isLoading && (!roles.length || (roleId > 0 && !role)) ? (
+            <p role="alert" className="text-sm text-destructive">{t('users.form.roleUnavailable')}</p>
+          ) : null}
           <div className="space-y-2">
             <Label htmlFor="user-password">
               {isEdit ? t('users.form.newPasswordLabel') : t('users.form.passwordLabel')}
             </Label>
-            <Input
+            <SecretInput
               id="user-password"
-              type="password"
+              required={!isEdit}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               autoComplete="new-password"
             />
           </div>
-        </div>
+        </form>
 
         <DialogFooter>
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
             {t('common.cancel')}
           </Button>
           <Button
-            type="button"
+            type="submit" form="user-account-form"
             disabled={upsertMutation.isPending || !canSave}
-            onClick={() => void handleSave()}
           >
             {upsertMutation.isPending ? t('common.saving') : t('common.save')}
           </Button>

@@ -1,3 +1,4 @@
+import { PAGE_FLAT_CARD_CLASS } from '@/shared/layout/page-layout'
 import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Pencil, Plus, Trash2 } from 'lucide-react'
@@ -7,7 +8,7 @@ import type { ApplicationSetting } from '@/features/configurations/types/configu
 import type { ConfigurationApplication } from '@/features/configurations/types/configuration'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
+import { ManagementSearch } from '@/shared/components/ManagementSearch'
 import { ConfirmDeleteDialog } from '@/shared/components/ConfirmDeleteDialog'
 
 interface ConfigurationAppSettingsTabProps {
@@ -32,7 +33,7 @@ export function ConfigurationAppSettingsTab({
   const [editingSetting, setEditingSetting] = useState<ApplicationSetting | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<ApplicationSetting | null>(null)
 
-  const settings = draft.applicationSettings ?? []
+  const settings = useMemo(() => draft.applicationSettings ?? [], [draft.applicationSettings])
 
   const visibleSettings = useMemo(() => {
     const appQuery = appFilter.trim().toLowerCase()
@@ -99,22 +100,22 @@ export function ConfigurationAppSettingsTab({
   }
 
   return (
-    <Card>
+    <Card className={PAGE_FLAT_CARD_CLASS}>
       <CardHeader>
         <CardTitle>{t('configurations.editor.appSettingsTitle')}</CardTitle>
         <CardDescription>{t('configurations.editor.appSettingsDescription')}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-          <Input
+          <ManagementSearch
             value={appFilter}
-            onChange={(e) => setAppFilter(e.target.value)}
+            onChange={setAppFilter}
             placeholder={t('configurations.editor.appSettings.filterApp')}
             className="sm:max-w-xs"
           />
-          <Input
+          <ManagementSearch
             value={textFilter}
-            onChange={(e) => setTextFilter(e.target.value)}
+            onChange={setTextFilter}
             placeholder={t('configurations.editor.appSettings.filterText')}
             className="flex-1"
           />
@@ -132,10 +133,10 @@ export function ConfigurationAppSettingsTab({
         </div>
 
         {visibleSettings.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{t('configurations.editor.appSettings.empty')}</p>
+          <p className="text-sm text-muted-foreground">{t(appFilter.trim() || textFilter.trim() ? 'common.list.noMatches' : 'configurations.editor.appSettings.empty')}</p>
         ) : (
-          <div className="overflow-x-auto rounded-lg border">
-            <table className="w-full min-w-[800px] text-left text-sm">
+          <div className="editor-table rounded-lg border">
+            <table className="text-left text-sm">
               <thead className="border-b bg-muted/40 text-muted-foreground">
                 <tr>
                   <th className="px-4 py-3 font-medium">{t('configurations.editor.appSettings.columns.pkg')}</th>
@@ -149,19 +150,20 @@ export function ConfigurationAppSettingsTab({
               <tbody>
                 {visibleSettings.map((setting) => (
                   <tr key={settingKey(setting)} className="border-b last:border-b-0">
-                    <td className="px-4 py-3 font-mono text-xs">{setting.applicationPkg ?? '—'}</td>
-                    <td className="px-4 py-3">{setting.applicationName ?? '—'}</td>
-                    <td className="px-4 py-3">{setting.name ?? '—'}</td>
-                    <td className="px-4 py-3 max-w-xs truncate">{setting.value ?? '—'}</td>
-                    <td className="px-4 py-3 max-w-xs truncate text-muted-foreground">
+                    <td data-label={t('configurations.editor.appSettings.columns.pkg')} className="px-4 py-3 font-mono text-xs">{setting.applicationPkg ?? '—'}</td>
+                    <td data-label={t('configurations.editor.appSettings.columns.app')} className="px-4 py-3">{setting.applicationName ?? '—'}</td>
+                    <td data-label={t('configurations.editor.appSettings.columns.name')} className="px-4 py-3">{setting.name ?? '—'}</td>
+                    <td data-label={t('configurations.editor.appSettings.columns.value')} className="px-4 py-3 max-w-xs truncate">{setting.value ?? '—'}</td>
+                    <td data-label={t('configurations.editor.appSettings.columns.comment')} className="px-4 py-3 max-w-xs truncate text-muted-foreground">
                       {setting.comment ?? '—'}
                     </td>
-                    <td className="px-4 py-3">
+                    <td data-label={t('common.actions')} className="px-4 py-3">
                       <div className="flex items-center justify-end gap-1">
                         <Button
                           type="button"
                           variant="ghost"
-                          size="icon-xs"
+                          size="icon-sm"
+                          aria-label={t('common.edit')}
                           onClick={() => {
                             setEditingSetting(setting)
                             setDialogOpen(true)
@@ -172,7 +174,8 @@ export function ConfigurationAppSettingsTab({
                         <Button
                           type="button"
                           variant="ghost"
-                          size="icon-xs"
+                          size="icon-sm"
+                          aria-label={t('common.delete')}
                           className="text-destructive hover:text-destructive"
                           onClick={() => setDeleteTarget(setting)}
                         >

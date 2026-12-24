@@ -84,7 +84,7 @@ export function ApplicationSettingDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto wrap-anywhere sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>
             {setting?.id || setting?.tempId
@@ -96,7 +96,7 @@ export function ApplicationSettingDialog({
 
         <div className="space-y-4">
           <div className="space-y-2">
-            <Label>{t('configurations.editor.appSettings.application')}</Label>
+            <Label htmlFor="app-setting-app">{t('configurations.editor.appSettings.application')}</Label>
             <ConfigurationAppSearchInput
               id="app-setting-app"
               apps={applications}

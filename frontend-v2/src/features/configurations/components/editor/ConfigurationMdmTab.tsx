@@ -1,3 +1,5 @@
+import { PAGE_FLAT_CARD_CLASS } from '@/shared/layout/page-layout'
+import { SecretInput } from '@/shared/components/SecretInput'
 import { ExternalLink } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { Configuration } from '@/features/configurations/types/configuration'
@@ -68,7 +70,7 @@ export function ConfigurationMdmTab({
 
   return (
     <div className="space-y-4">
-      <Card>
+      <Card className={PAGE_FLAT_CARD_CLASS}>
         <CardHeader>
           <CardTitle>{t('configurations.editor.enrollmentTitle')}</CardTitle>
           <CardDescription>{t('configurations.editor.enrollmentDescription')}</CardDescription>
@@ -118,7 +120,7 @@ export function ConfigurationMdmTab({
           </div>
 
           <div className="space-y-2 rounded-lg border bg-muted/30 p-3">
-            <Label>{t('configurations.editor.fields.qrCodeUrl')}</Label>
+            <p className="text-sm font-medium">{t('configurations.editor.fields.qrCodeUrl')}</p>
             {isQrEnrollmentReady(draft) && qrUrl ? (
               <a
                 href={qrUrl}
@@ -138,7 +140,7 @@ export function ConfigurationMdmTab({
       </Card>
 
       {kioskMode && (
-        <Card>
+        <Card className={PAGE_FLAT_CARD_CLASS}>
           <CardHeader>
             <CardTitle>{t('configurations.editor.kioskOptionsTitle')}</CardTitle>
           </CardHeader>
@@ -195,7 +197,7 @@ export function ConfigurationMdmTab({
         </Card>
       )}
 
-      <Card>
+      <Card className={PAGE_FLAT_CARD_CLASS}>
         <CardHeader>
           <CardTitle>{t('configurations.editor.wifiProvisioningTitle')}</CardTitle>
         </CardHeader>
@@ -210,7 +212,7 @@ export function ConfigurationMdmTab({
           </div>
           <div className="space-y-2">
             <Label htmlFor="wifi-password">{t('configurations.editor.fields.wifiPassword')}</Label>
-            <Input
+            <SecretInput
               id="wifi-password"
               value={draft.wifiPassword ?? ''}
               onChange={(e) => onChange({ wifiPassword: e.target.value || undefined })}
@@ -233,7 +235,7 @@ export function ConfigurationMdmTab({
         </CardContent>
       </Card>
 
-      <Card>
+      <Card className={PAGE_FLAT_CARD_CLASS}>
         <CardHeader>
           <CardTitle>{t('configurations.editor.mdmAdvancedTitle')}</CardTitle>
         </CardHeader>

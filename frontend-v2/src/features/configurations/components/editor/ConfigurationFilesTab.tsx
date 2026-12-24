@@ -1,3 +1,4 @@
+import { PAGE_FLAT_CARD_CLASS } from '@/shared/layout/page-layout'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Pencil, Plus, Trash2 } from 'lucide-react'
@@ -6,6 +7,7 @@ import type { Configuration } from '@/features/configurations/types/configuratio
 import type { ConfigurationFileEntry } from '@/features/configurations/types/configuration'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { ManagementSearch } from '@/shared/components/ManagementSearch'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { ConfirmDeleteDialog } from '@/shared/components/ConfirmDeleteDialog'
@@ -26,7 +28,7 @@ export function ConfigurationFilesTab({ draft, onChange }: ConfigurationFilesTab
   const [editingFile, setEditingFile] = useState<ConfigurationFileEntry | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<ConfigurationFileEntry | null>(null)
 
-  const files = draft.files ?? []
+  const files = useMemo(() => draft.files ?? [], [draft.files])
 
   const visibleFiles = useMemo(() => {
     const query = searchText.trim().toLowerCase()
@@ -36,7 +38,7 @@ export function ConfigurationFilesTab({ draft, onChange }: ConfigurationFilesTab
     return files.filter(
       (file) =>
         (file.description ?? '').toLowerCase().includes(query) ||
-        (file.path ?? '').toLowerCase().includes(query) ||
+        (file.path ?? file.filePath ?? '').toLowerCase().includes(query) ||
         (file.url ?? '').toLowerCase().includes(query)
     )
   }, [files, searchText])
@@ -86,7 +88,7 @@ export function ConfigurationFilesTab({ draft, onChange }: ConfigurationFilesTab
   }
 
   return (
-    <Card>
+    <Card className={PAGE_FLAT_CARD_CLASS}>
       <CardHeader>
         <CardTitle>{t('configurations.editor.filesTitle')}</CardTitle>
         <CardDescription>{t('configurations.editor.filesDescription')}</CardDescription>
@@ -103,9 +105,9 @@ export function ConfigurationFilesTab({ draft, onChange }: ConfigurationFilesTab
         </div>
 
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-          <Input
+          <ManagementSearch
             value={searchText}
-            onChange={(e) => setSearchText(e.target.value)}
+            onChange={setSearchText}
             placeholder={t('configurations.editor.files.searchPlaceholder')}
             className="flex-1"
           />
@@ -123,10 +125,10 @@ export function ConfigurationFilesTab({ draft, onChange }: ConfigurationFilesTab
         </div>
 
         {visibleFiles.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{t('configurations.editor.noFiles')}</p>
+          <p className="text-sm text-muted-foreground">{t(searchText.trim() ? 'common.list.noMatches' : 'configurations.editor.noFiles')}</p>
         ) : (
-          <div className="overflow-x-auto rounded-lg border">
-            <table className="w-full min-w-[720px] text-left text-sm">
+          <div className="editor-table rounded-lg border">
+            <table className="text-left text-sm">
               <thead className="border-b bg-muted/40 text-muted-foreground">
                 <tr>
                   <th className="px-4 py-3 font-medium">{t('configurations.editor.fileDescription')}</th>
@@ -138,17 +140,18 @@ export function ConfigurationFilesTab({ draft, onChange }: ConfigurationFilesTab
               <tbody>
                 {visibleFiles.map((file, index) => (
                   <tr key={fileRowKey(file, index)} className="border-b last:border-b-0">
-                    <td className="px-4 py-3">{file.description ?? '—'}</td>
-                    <td className="px-4 py-3 font-mono text-xs">{file.path ?? file.filePath ?? '—'}</td>
-                    <td className="px-4 py-3 max-w-xs truncate text-muted-foreground">
+                    <td data-label={t('configurations.editor.fileDescription')} className="px-4 py-3">{file.description ?? '—'}</td>
+                    <td data-label={t('configurations.editor.fileDevicePath')} className="px-4 py-3 font-mono text-xs">{file.path ?? file.filePath ?? '—'}</td>
+                    <td data-label={t('configurations.editor.fileUrl')} className="px-4 py-3 max-w-xs truncate text-muted-foreground">
                       {file.url ?? file.externalUrl ?? '—'}
                     </td>
-                    <td className="px-4 py-3">
+                    <td data-label={t('common.actions')} className="px-4 py-3">
                       <div className="flex items-center justify-end gap-1">
                         <Button
                           type="button"
                           variant="ghost"
-                          size="icon-xs"
+                          size="icon-sm"
+                          aria-label={t('common.edit')}
                           onClick={() => {
                             setEditingFile(file)
                             setDialogOpen(true)
@@ -159,7 +162,8 @@ export function ConfigurationFilesTab({ draft, onChange }: ConfigurationFilesTab
                         <Button
                           type="button"
                           variant="ghost"
-                          size="icon-xs"
+                          size="icon-sm"
+                          aria-label={t('common.delete')}
                           className="text-destructive hover:text-destructive"
                           onClick={() => setDeleteTarget(file)}
                         >

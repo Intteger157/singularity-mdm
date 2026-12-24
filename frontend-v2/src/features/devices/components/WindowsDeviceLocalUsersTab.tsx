@@ -1,3 +1,4 @@
+import { DeviceTableSearch } from '@/features/devices/components/DeviceTableSearch'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Settings2 } from 'lucide-react'
@@ -16,7 +17,8 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { NativeSelect } from '@/components/ui/native-select'
+import { Autocomplete } from '@base-ui/react/autocomplete'
+import { FlatSelect, selectOptionClass, selectPopupClass } from '@/components/ui/flat-select'
 import { OVERVIEW_FLAT_CARD_CLASS } from '@/features/devices/components/overview-card-styles'
 import { useDeviceDetailCommandToast } from '@/features/devices/context/device-detail-command-toast-context'
 import { useWindowsDeviceCommandMutation } from '@/features/windows/hooks/use-windows-device-command'
@@ -37,6 +39,7 @@ export function WindowsDeviceLocalUsersTab({
   localUsers,
 }: WindowsDeviceLocalUsersTabProps) {
   const { t } = useTranslation()
+  const [query, setQuery] = useState('')
   const { canMutate } = usePermissions()
   const commandMutation = useWindowsDeviceCommandMutation(hardwareId)
   const { trackActionLogCommand } = useDeviceDetailCommandToast()
@@ -45,6 +48,10 @@ export function WindowsDeviceLocalUsersTab({
   const [groupAction, setGroupAction] = useState<GroupMembershipAction>('add')
   const [groupName, setGroupName] = useState('Administrators')
 
+  const search = query.trim().toLowerCase()
+  const visible = localUsers.filter((item) =>
+    !search || [item.username].some((value) => value?.toLowerCase().includes(search)),
+  )
   const handleOpenManage = (user: LocalUser) => {
     setSelectedUser(user)
     setGroupAction('add')
@@ -89,10 +96,14 @@ export function WindowsDeviceLocalUsersTab({
 
   return (
     <>
-      <Card className={cn('w-full overflow-visible', OVERVIEW_FLAT_CARD_CLASS)}>
-        <CardContent className="p-0">
+      <Card className={cn('w-full overflow-hidden py-0', OVERVIEW_FLAT_CARD_CLASS)}>
+        <CardContent className="editor-table p-0">
+          <DeviceTableSearch
+            query={query} onChange={setQuery}
+            placeholder={t('deviceDetail.users.search')} count={visible.length}
+          />
           <table className="w-full text-left text-sm">
-            <thead className="border-b bg-muted/80 text-muted-foreground">
+            <thead className="border-b bg-muted/40 text-muted-foreground">
               <tr>
                 <th className="px-4 py-2.5 font-medium">{t('deviceDetail.users.username')}</th>
                 <th className="px-4 py-2.5 font-medium">{t('deviceDetail.users.admin')}</th>
@@ -103,13 +114,13 @@ export function WindowsDeviceLocalUsersTab({
               </tr>
             </thead>
             <tbody>
-              {localUsers.map((user) => (
+              {visible.map((user) => (
                 <tr key={user.username} className="border-b last:border-0">
-                  <td className="px-4 py-2.5 font-mono text-xs">{user.username}</td>
-                  <td className="px-4 py-2.5">
+                  <td data-label={t('deviceDetail.users.username')} className="px-4 py-2.5 font-mono text-xs">{user.username}</td>
+                  <td data-label={t('deviceDetail.users.admin')} className="px-4 py-2.5">
                     {user.isAdmin ? t('deviceDetail.users.yes') : t('deviceDetail.users.no')}
                   </td>
-                  <td className="px-4 py-2.5">
+                  <td data-label={t('deviceDetail.users.status')} className="px-4 py-2.5">
                     <Badge
                       variant={
                         user.status === 'active'
@@ -123,7 +134,7 @@ export function WindowsDeviceLocalUsersTab({
                     </Badge>
                   </td>
                   {canMutate && (
-                    <td className="px-4 py-2.5">
+                    <td data-label={t('deviceDetail.users.actions')} className="px-4 py-2.5">
                       <Button
                         type="button"
                         size="sm"
@@ -138,13 +149,13 @@ export function WindowsDeviceLocalUsersTab({
                   )}
                 </tr>
               ))}
-              {localUsers.length === 0 && (
+              {visible.length === 0 && (
                 <tr>
                   <td
                     colSpan={canMutate ? 4 : 3}
                     className="px-4 py-8 text-center text-muted-foreground"
                   >
-                    {t('deviceDetail.users.empty')}
+                    {t(search ? 'common.list.noMatches' : 'deviceDetail.users.empty')}
                   </td>
                 </tr>
               )}
@@ -154,7 +165,7 @@ export function WindowsDeviceLocalUsersTab({
       </Card>
 
       <Dialog open={selectedUser != null} onOpenChange={handleDialogOpenChange}>
-        <DialogContent>
+        <DialogContent className="max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] overflow-y-auto wrap-anywhere sm:max-w-md">
           <DialogHeader>
             <DialogTitle>
               {t('deviceDetail.users.manageGroups.title', { username: selectedUser?.username ?? '' })}
@@ -165,30 +176,39 @@ export function WindowsDeviceLocalUsersTab({
           <div className="space-y-4">
             <div className="space-y-2">
               <Label htmlFor="local-group-action">{t('deviceDetail.users.manageGroups.action')}</Label>
-              <NativeSelect
+              <FlatSelect
                 id="local-group-action"
                 value={groupAction}
-                onChange={(event) => setGroupAction(event.target.value as GroupMembershipAction)}
-              >
-                <option value="add">{t('deviceDetail.users.manageGroups.actionAdd')}</option>
-                <option value="remove">{t('deviceDetail.users.manageGroups.actionRemove')}</option>
-              </NativeSelect>
+                onChange={(value) => setGroupAction(value as GroupMembershipAction)}
+                options={[
+                  { value: 'add', label: t('deviceDetail.users.manageGroups.actionAdd') },
+                  { value: 'remove', label: t('deviceDetail.users.manageGroups.actionRemove') },
+                ]}
+              />
             </div>
 
             <div className="space-y-2">
               <Label htmlFor="local-group-name">{t('deviceDetail.users.manageGroups.groupName')}</Label>
-              <Input
-                id="local-group-name"
-                list="local-group-suggestions"
-                value={groupName}
-                onChange={(event) => setGroupName(event.target.value)}
-                placeholder={t('deviceDetail.users.manageGroups.groupPlaceholder')}
-              />
-              <datalist id="local-group-suggestions">
-                {SUGGESTED_GROUPS.map((group) => (
-                  <option key={group} value={group} />
-                ))}
-              </datalist>
+              <Autocomplete.Root items={SUGGESTED_GROUPS} value={groupName} onValueChange={setGroupName}>
+                <Autocomplete.Input
+                  id="local-group-name"
+                  render={<Input />}
+                  placeholder={t('deviceDetail.users.manageGroups.groupPlaceholder')}
+                />
+                <Autocomplete.Portal>
+                  <Autocomplete.Positioner sideOffset={4} className="z-50">
+                    <Autocomplete.Popup className={`${selectPopupClass} data-empty:hidden`}>
+                      <Autocomplete.List>
+                        {(group: string) => (
+                          <Autocomplete.Item key={group} value={group} className={selectOptionClass}>
+                            {group}
+                          </Autocomplete.Item>
+                        )}
+                      </Autocomplete.List>
+                    </Autocomplete.Popup>
+                  </Autocomplete.Positioner>
+                </Autocomplete.Portal>
+              </Autocomplete.Root>
             </div>
           </div>
 
@@ -196,7 +216,7 @@ export function WindowsDeviceLocalUsersTab({
             <Button type="button" variant="outline" onClick={() => handleDialogOpenChange(false)}>
               {t('common.cancel')}
             </Button>
-            <Button type="button" disabled={commandMutation.isPending} onClick={() => void handleSubmit()}>
+            <Button type="button" disabled={!groupName.trim() || commandMutation.isPending} onClick={() => void handleSubmit()}>
               {t('deviceDetail.users.manageGroups.sendCommand')}
             </Button>
           </DialogFooter>

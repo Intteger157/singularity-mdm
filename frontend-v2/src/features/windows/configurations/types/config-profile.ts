@@ -55,6 +55,7 @@ export interface WindowsDeviceGroupListResponse {
 export interface WindowsConfigProfileAssignments {
   groupIds: number[]
   deviceIds: number[]
+  replaceOtherDirectProfiles?: boolean
 }
 
 export interface WindowsEffectiveConfig {

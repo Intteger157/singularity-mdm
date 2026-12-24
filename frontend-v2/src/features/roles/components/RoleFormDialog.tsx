@@ -20,6 +20,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { ManagementSearch } from '@/shared/components/ManagementSearch'
 import { FlatSelect } from '@/components/ui/flat-select'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -28,15 +29,17 @@ import { toast } from 'sonner'
 interface RoleFormDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
+  matrixUnavailable: boolean
   role?: RoleWithMatrix | null
   onSaved?: () => void
 }
 
-export function RoleFormDialog({ open, onOpenChange, role, onSaved }: RoleFormDialogProps) {
+export function RoleFormDialog({ open, onOpenChange, role, onSaved, matrixUnavailable }: RoleFormDialogProps) {
   const { t } = useTranslation()
   const permissionsQuery = useRolePermissionsQuery()
   const upsertMutation = useUpsertRoleMutation()
 
+  const [filter, setFilter] = useState('')
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
   const [platformScope, setPlatformScope] = useState<PlatformScope>(DEFAULT_PLATFORM_SCOPE)
@@ -45,6 +48,7 @@ export function RoleFormDialog({ open, onOpenChange, role, onSaved }: RoleFormDi
 
   useEffect(() => {
     if (!open) return
+    setFilter('')
     setName(role?.name ?? '')
     setDescription(role?.description ?? '')
     setPlatformScope(role?.platformScope ?? DEFAULT_PLATFORM_SCOPE)
@@ -70,7 +74,9 @@ export function RoleFormDialog({ open, onOpenChange, role, onSaved }: RoleFormDi
     )
   }
 
+  const unavailable = permissionsQuery.isPending || permissionsQuery.isError || matrixUnavailable
   const handleSave = async () => {
+    if (unavailable) return
     if (!name.trim()) {
       toast.error(t('roles.form.nameRequired'))
       return
@@ -101,10 +107,11 @@ export function RoleFormDialog({ open, onOpenChange, role, onSaved }: RoleFormDi
   }
 
   const permissions = permissionsQuery.data ?? []
+  const visible = permissions.filter((item) => item.name.toLowerCase().includes(filter.trim().toLowerCase()))
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto wrap-anywhere sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>
             {role?.id ? t('roles.form.editTitle') : t('roles.form.addTitle')}
@@ -143,29 +150,51 @@ export function RoleFormDialog({ open, onOpenChange, role, onSaved }: RoleFormDi
               <p className="text-xs text-muted-foreground">{t('roles.form.accessLevelHint')}</p>
             </div>
           </div>
-          <div className="space-y-2">
-            <Label>{t('roles.form.permissions')}</Label>
-            <div className="max-h-48 overflow-y-auto rounded-lg border p-3 space-y-2">
-              {permissions.map((permission) => (
-                <label key={permission.id} className="flex items-center gap-2 text-sm">
-                  <input
-                    type="checkbox"
-                    checked={selectedPermissionIds.includes(permission.id)}
-                    onChange={() => togglePermission(permission)}
-                  />
-                  <span>{permission.name}</span>
-                </label>
-              ))}
-            </div>
-          </div>
+          {matrixUnavailable && <p role="alert" className="text-destructive">{t('roles.matrixLoadError')}</p>}
+          <fieldset className="min-w-0 space-y-2">
+            <legend className="text-sm font-medium">
+              {t('roles.form.permissions')} <span className="text-muted-foreground">({selectedPermissionIds.length})</span>
+            </legend>
+            {permissionsQuery.isPending ? (
+              <p role="status">{t('common.loading')}</p>
+            ) : permissionsQuery.isError ? (
+              <div role="alert" className="flex items-center justify-between gap-2 text-destructive">
+                {t('common.loadError')}
+                <Button type="button" variant="outline" onClick={() => void permissionsQuery.refetch()}>
+                  {t('common.retry')}
+                </Button>
+              </div>
+            ) : (
+              <>
+                <ManagementSearch value={filter} onChange={setFilter} placeholder={t('roles.form.search')} />
+                <div className="max-h-52 divide-y overflow-y-auto rounded-lg border">
+                  {visible.map((permission) => (
+                    <label key={permission.id} className="flex cursor-pointer items-center gap-2 px-3 py-2 hover:bg-muted/40">
+                      <input
+                        type="checkbox" className="size-4 shrink-0 accent-primary"
+                        checked={selectedPermissionIds.includes(permission.id)}
+                        onChange={() => togglePermission(permission)}
+                      />
+                      {permission.name}
+                    </label>
+                  ))}
+                  {!visible.length && (
+                    <p className="p-3 text-center text-muted-foreground">
+                      {t(filter.trim() ? 'common.list.noMatches' : 'common.emptyList')}
+                    </p>
+                  )}
+                </div>
+              </>
+            )}
+          </fieldset>
         </div>
 
         <DialogFooter>
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
             {t('common.cancel')}
           </Button>
-          <Button type="button" disabled={upsertMutation.isPending} onClick={() => void handleSave()}>
-            {t('common.save')}
+          <Button type="button" disabled={unavailable || !name.trim() || upsertMutation.isPending} onClick={() => void handleSave()}>
+            {t(upsertMutation.isPending ? 'common.saving' : 'common.save')}
           </Button>
         </DialogFooter>
       </DialogContent>

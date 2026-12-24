@@ -27,6 +27,7 @@ export function formatRelativeTime(fromMs: number, now = Date.now()): string {
 export function formatRelativeTimeI18n(
   fromMs: number,
   t: (key: string, options?: Record<string, unknown>) => string,
+  language: string,
   now = Date.now(),
 ): string {
   const deltaMs = Math.max(0, now - fromMs)
@@ -51,5 +52,5 @@ export function formatRelativeTimeI18n(
     return t('dashboard.relative.days', { count: days })
   }
 
-  return new Date(fromMs).toLocaleDateString()
+  return new Date(fromMs).toLocaleDateString(language)
 }

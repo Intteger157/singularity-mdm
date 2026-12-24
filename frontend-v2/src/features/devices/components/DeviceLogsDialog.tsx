@@ -32,7 +32,7 @@ export function DeviceLogsDialog({ open, onOpenChange, deviceId, deviceNumber }:
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-4xl">
+      <DialogContent className="max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] overflow-y-auto wrap-anywhere sm:max-w-4xl">
         <DialogHeader>
           <DialogTitle>{t('devices.actionsMenu.logs')}</DialogTitle>
           <DialogDescription>
@@ -150,9 +150,9 @@ function DeviceLogContents({ deviceId, deviceNumber }: { deviceId: number; devic
         </p>
       )}
 
-      <div className="max-h-[48dvh] overflow-auto rounded-md border">
+      <div className="editor-table max-h-[48dvh] overflow-auto rounded-md border">
         <table className="w-full text-left text-sm">
-          <thead className="sticky top-0 border-b bg-muted/90 backdrop-blur">
+          <thead className="sticky top-0 border-b bg-muted/40 backdrop-blur">
             <tr className="text-muted-foreground">
               <th scope="col" className="px-3 py-2 font-medium">{t('devices.logs.columns.time')}</th>
               <th scope="col" className="px-3 py-2 font-medium">{t('devices.logs.columns.pkg')}</th>
@@ -163,12 +163,12 @@ function DeviceLogContents({ deviceId, deviceNumber }: { deviceId: number; devic
           <tbody>
             {records.map((record) => (
               <tr key={record.id} className="border-b align-top last:border-0">
-                <td className="px-3 py-2 whitespace-nowrap">
+                <td data-label={t('devices.logs.columns.time')} className="px-3 py-2 whitespace-nowrap">
                   {record.createTime ? new Date(record.createTime).toLocaleString() : '—'}
                 </td>
-                <td className="px-3 py-2 font-mono text-xs">{record.applicationPkg || '—'}</td>
-                <td className="px-3 py-2">{record.severity || '—'}</td>
-                <td className="px-3 py-2 whitespace-pre-wrap [overflow-wrap:anywhere]">{record.message || '—'}</td>
+                <td data-label={t('devices.logs.columns.pkg')} className="px-3 py-2 font-mono text-xs">{record.applicationPkg || '—'}</td>
+                <td data-label={t('devices.logs.columns.severity')} className="px-3 py-2">{record.severity || '—'}</td>
+                <td data-label={t('devices.logs.columns.message')} className="px-3 py-2 whitespace-pre-wrap [overflow-wrap:anywhere]">{record.message || '—'}</td>
               </tr>
             ))}
             {records.length === 0 && !logs.isError && (

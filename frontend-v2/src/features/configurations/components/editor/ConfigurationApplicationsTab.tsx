@@ -1,6 +1,7 @@
+import { PAGE_FLAT_CARD_CLASS } from '@/shared/layout/page-layout'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Info } from 'lucide-react'
+import { Info, Plus } from 'lucide-react'
 import { AddConfigurationApplicationDialog } from '@/features/configurations/components/editor/AddConfigurationApplicationDialog'
 import { ConfigurationAppDetailsDialog } from '@/features/configurations/components/editor/ConfigurationAppDetailsDialog'
 import {
@@ -34,8 +35,10 @@ import {
 } from '@/features/configurations/utils/configuration-version-utils'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { ManagementSearch } from '@/shared/components/ManagementSearch'
 import { Input } from '@/components/ui/input'
-import { NativeSelect } from '@/components/ui/native-select'
+import { appActionOptions, appIconOptions } from '@/features/applications/app-options'
+import { FlatSelect } from '@/components/ui/flat-select'
 import { ConfirmDeleteDialog } from '@/shared/components/ConfirmDeleteDialog'
 import { toast } from 'sonner'
 
@@ -205,13 +208,14 @@ export function ConfigurationApplicationsTab({
 
   return (
     <>
-      <Card>
+      <Card className={PAGE_FLAT_CARD_CLASS}>
         <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-4">
           <div>
             <CardTitle>{t('configurations.editor.applicationsTitle')}</CardTitle>
             <CardDescription>{t('configurations.editor.applicationsDescription')}</CardDescription>
           </div>
           <Button type="button" onClick={() => setAddOpen(true)}>
+            <Plus />
             {t('common.add')}
           </Button>
         </CardHeader>
@@ -236,7 +240,7 @@ export function ConfigurationApplicationsTab({
               />
               {t('configurations.editor.sortByName')}
             </label>
-            <label className="ml-auto flex items-center gap-2">
+            <label className="flex items-center gap-2 sm:ml-auto">
               <input
                 type="checkbox"
                 checked={showSystemApps}
@@ -246,21 +250,18 @@ export function ConfigurationApplicationsTab({
             </label>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-sm text-muted-foreground">{t('common.search')}</span>
-            <Input
-              className="max-w-md"
-              value={searchText}
-              placeholder={t('configurations.editor.searchApplication')}
-              onChange={(e) => setSearchText(e.target.value)}
-            />
-          </div>
+          <ManagementSearch
+            className="max-w-md"
+            value={searchText}
+            onChange={setSearchText}
+            placeholder={t('configurations.editor.searchApplication')}
+          />
 
           {visibleApps.length === 0 ? (
-            <p className="text-sm text-muted-foreground">{t('configurations.editor.noApplications')}</p>
+            <p className="text-sm text-muted-foreground">{t(searchText.trim() ? 'common.list.noMatches' : 'configurations.editor.noApplications')}</p>
           ) : (
-            <div className="overflow-x-auto rounded-lg border">
-              <table className="w-full min-w-[980px] text-left text-sm">
+            <div className="editor-table rounded-lg border">
+              <table className="text-left text-sm">
                 <thead className="border-b bg-muted/40 text-muted-foreground">
                   <tr>
                     <th className="px-4 py-3 font-medium w-12">{t('configurations.editor.mainApp')}</th>
@@ -286,10 +287,11 @@ export function ConfigurationApplicationsTab({
                         key={`${app.id}-${versionId ?? 'na'}-${app.pkg ?? app.name}`}
                         className="border-b last:border-b-0"
                       >
-                        <td className="px-4 py-3">
+                        <td data-label={t('configurations.editor.mainApp')} className="px-4 py-3">
                           {canBeMain && (
                             <input
                               type="radio"
+                              aria-label={t('configurations.editor.mainApp') + ' — ' + app.name}
                               name="mainApp"
                               checked={isMain}
                               disabled={versionId == null}
@@ -308,13 +310,13 @@ export function ConfigurationApplicationsTab({
                             />
                           )}
                         </td>
-                        <td className="px-4 py-3">
+                        <td data-label={t('applications.columns.name')} className="px-4 py-3">
                           <div className="font-medium">{app.name}</div>
                           {pkgInfoVisible(app) && app.pkg && (
                             <div className="font-mono text-xs text-muted-foreground">{app.pkg}</div>
                           )}
                         </td>
-                        <td className="px-4 py-3">
+                        <td data-label={t('applications.columns.version')} className="px-4 py-3">
                           {app.action === 1 ? (
                             <div className="space-y-1">
                               <button
@@ -341,44 +343,30 @@ export function ConfigurationApplicationsTab({
                             app.version ?? '—'
                           )}
                         </td>
-                        <td className="px-4 py-3">
-                          <NativeSelect
-                            className="h-9 min-w-[120px]"
-                            value={app.action ?? 0}
-                            onChange={(e) => handleActionChange(app, Number(e.target.value))}
-                          >
-                            <option value={1}>
-                              {installAvailable
-                                ? t('configurations.editor.actionInstall')
-                                : t('configurations.editor.actionAllow')}
-                            </option>
-                            <option value={0}>
-                              {installAvailable
-                                ? t('configurations.editor.actionNotInstall')
-                                : t('configurations.editor.actionProhibit')}
-                            </option>
-                            {removeAvailable && (
-                              <option value={2}>{t('configurations.editor.actionRemove')}</option>
-                            )}
-                          </NativeSelect>
+                        <td data-label={t('configurations.editor.actionColumn')} className="px-4 py-3">
+                          <FlatSelect
+                            aria-label={t('configurations.editor.actionColumn') + ' — ' + app.name}
+                            value={String(app.action ?? 0)}
+                            options={appActionOptions(installAvailable, removeAvailable, t)}
+                            onChange={(value) => handleActionChange(app, Number(value))}
+                          />
                         </td>
-                        <td className="px-4 py-3">
+                        <td data-label={t('configurations.editor.iconColumn')} className="px-4 py-3">
                           {app.action === 1 ? (
-                            <NativeSelect
-                              className="h-9 min-w-[100px]"
+                            <FlatSelect
+                              aria-label={t('configurations.editor.iconColumn') + ' — ' + app.name}
                               value={app.showIcon ? '1' : '0'}
-                              onChange={(e) => handleShowIconChange(app, e.target.value === '1')}
-                            >
-                              <option value="1">{t('configurations.editor.showIconOption')}</option>
-                              <option value="0">{t('configurations.editor.hideIconOption')}</option>
-                            </NativeSelect>
+                              options={appIconOptions(t)}
+                              onChange={(value) => handleShowIconChange(app, value === '1')}
+                            />
                           ) : (
                             <span className="text-muted-foreground">—</span>
                           )}
                         </td>
-                        <td className="px-4 py-3">
+                        <td data-label={t('configurations.editor.orderColumn')} className="px-4 py-3">
                           {app.action === 1 && app.showIcon ? (
                             <Input
+                              aria-label={t('configurations.editor.orderColumn') + ' — ' + app.name}
                               className="w-20"
                               type="number"
                               value={app.screenOrder ?? ''}
@@ -388,7 +376,7 @@ export function ConfigurationApplicationsTab({
                             <span className="text-muted-foreground">—</span>
                           )}
                         </td>
-                        <td className="px-4 py-3">
+                        <td data-label={t('common.actions')} className="px-4 py-3">
                           <div className="flex items-center justify-end">
                             {canEditDetails && (
                               <Button

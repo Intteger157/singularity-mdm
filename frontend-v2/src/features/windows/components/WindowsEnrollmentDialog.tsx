@@ -9,6 +9,7 @@ import {
   regenerateWindowsEnrollmentSecret,
 } from '@/features/windows/api/windows-api'
 import { copyTextToClipboard } from '@/shared/lib/copy-to-clipboard'
+import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 
@@ -24,6 +25,7 @@ export function WindowsEnrollmentDialog({ open, onOpenChange }: WindowsEnrollmen
   const [visible, setVisible] = useState(false)
   const [confirming, setConfirming] = useState(false)
   const [pending, setPending] = useState(false)
+  const [loadAttempt, setLoadAttempt] = useState(0)
   const [error, setError] = useState('')
 
   const command = `.\\build-agent.ps1 -Release -ServerUrl "${window.location.origin}"`
@@ -37,17 +39,21 @@ export function WindowsEnrollmentDialog({ open, onOpenChange }: WindowsEnrollmen
       return
     }
 
+    setError('')
+    setVisible(false)
     let cancelled = false
     getWindowsEnrollmentSetup().then(
       (setup) => {
-        if (!cancelled) setSecret(setup.orgEnrollmentSecret)
+        if (cancelled) return
+        if (setup.orgEnrollmentSecret) setSecret(setup.orgEnrollmentSecret)
+        else setError('windows.enrollment.loadError')
       },
       () => {
         if (!cancelled) setError('windows.enrollment.loadError')
       },
     )
     return () => { cancelled = true }
-  }, [open])
+  }, [open, loadAttempt])
 
   const regenerate = async () => {
     if (!confirming || pending) return
@@ -79,8 +85,13 @@ export function WindowsEnrollmentDialog({ open, onOpenChange }: WindowsEnrollmen
   }
 
   const codeBlock = (text: string, isSecret = false) => (
-    <div className="flex items-center gap-1 rounded-lg border bg-muted/40 p-2">
-      <code className="min-w-0 flex-1 px-2 py-1.5 text-xs leading-relaxed wrap-anywhere sm:text-sm">
+    <div className="flex flex-wrap items-center justify-end gap-1 rounded-lg border bg-muted/40 p-2">
+      <code
+        className={cn(
+          'min-w-0 basis-full px-2 py-1.5 text-xs leading-relaxed sm:flex-1 lg:text-sm',
+          isSecret ? 'wrap-anywhere' : 'overflow-x-auto whitespace-nowrap',
+        )}
+      >
         {isSecret && !visible ? '••••••••••••' : text}
       </code>
       {isSecret && (
@@ -92,7 +103,11 @@ export function WindowsEnrollmentDialog({ open, onOpenChange }: WindowsEnrollmen
           {visible ? <EyeOff /> : <Eye />}
         </Button>
       )}
-      <Button type="button" variant="secondary" size="sm" onClick={() => void copy(text)}>
+      <Button
+        type="button" variant="secondary" size="sm"
+        aria-label={t(isSecret ? 'windows.enrollment.copySecret' : 'windows.enrollment.copyCommand')}
+        onClick={() => void copy(text)}
+      >
         <Copy />
         {t('windows.enrollment.copy')}
       </Button>
@@ -103,18 +118,21 @@ export function WindowsEnrollmentDialog({ open, onOpenChange }: WindowsEnrollmen
     <Dialog open={open} onOpenChange={(next) => { if (!pending) onOpenChange(next) }}>
       <DialogContent
         showCloseButton={!pending}
-        className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-4xl"
+        className="max-h-[calc(100dvh-2rem)] overflow-y-auto p-4 wrap-anywhere sm:max-w-[min(48rem,calc(100%-2rem))] sm:p-6"
       >
-        <DialogHeader>
+        <DialogHeader className="pr-6">
           <DialogTitle>{t('windows.enrollment.title')}</DialogTitle>
         </DialogHeader>
         {error ? (
-          <div className="flex gap-3 rounded-lg border border-destructive/30 bg-destructive/10 p-4 text-sm" role="alert">
+          <div className="flex flex-wrap items-center gap-3 rounded-lg border border-destructive/30 bg-destructive/10 p-4 text-sm" role="alert">
             <AlertCircle className="size-5 shrink-0 text-destructive" />
-            <p>{t(error)}</p>
+            <p className="flex-1 basis-44">{t(error)}</p>
+            <Button type="button" variant="outline" onClick={() => setLoadAttempt((attempt) => attempt + 1)}>
+              {t('common.retry')}
+            </Button>
           </div>
         ) : !secret ? (
-          <div className="flex items-center gap-2 py-6 text-sm text-muted-foreground">
+          <div role="status" className="flex items-center gap-2 py-6 text-sm text-muted-foreground">
             <Loader2 className="size-4 animate-spin" />
             {t('windows.enrollment.loading')}
           </div>
@@ -138,7 +156,7 @@ export function WindowsEnrollmentDialog({ open, onOpenChange }: WindowsEnrollmen
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="text-sm font-medium">{t('windows.enrollment.secretTitle')}</h3>
                 {canUsePrivilegedTools && secret.startsWith('win-enroll-org-') && (
-                  <Button size="sm" variant="outline" onClick={() => setConfirming(true)}>
+                  <Button size="sm" variant="outline" onClick={() => { setVisible(false); setConfirming(true) }}>
                     <RefreshCw />
                     {t('windows.enrollment.regenerate')}
                   </Button>

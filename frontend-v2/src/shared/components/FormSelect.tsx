@@ -1,6 +1,6 @@
 import { cn } from '@/lib/utils'
 import { Label } from '@/components/ui/label'
-import { NativeSelect } from '@/components/ui/native-select'
+import { FlatSelect } from '@/components/ui/flat-select'
 
 interface FormSelectOption {
   value: string | number
@@ -14,6 +14,7 @@ interface FormSelectProps {
   options: FormSelectOption[]
   onChange: (value: string) => void
   disabled?: boolean
+  placeholder?: string
   hint?: string
   className?: string
 }
@@ -25,26 +26,23 @@ export function FormSelect({
   options,
   onChange,
   disabled = false,
+  placeholder,
   hint,
   className,
 }: FormSelectProps) {
   return (
     <div className={cn('space-y-2', className)}>
       <Label htmlFor={id}>{label}</Label>
-      <NativeSelect
+      <FlatSelect
         id={id}
-        className="h-9 px-3 shadow-xs"
         value={String(value)}
         disabled={disabled}
-        onChange={(e) => onChange(e.target.value)}
-      >
-        {options.map((option) => (
-          <option key={String(option.value)} value={String(option.value)}>
-            {option.label}
-          </option>
-        ))}
-      </NativeSelect>
-      {hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
+        placeholder={placeholder}
+        onChange={onChange}
+        aria-describedby={hint ? id + '-hint' : undefined}
+        options={options.map((option) => ({ ...option, value: String(option.value) }))}
+      />
+      {hint ? <p id={id + '-hint'} className="text-xs text-muted-foreground">{hint}</p> : null}
     </div>
   )
 }

@@ -57,7 +57,7 @@ export function FileConfigurationsDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl">
+      <DialogContent className="max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] overflow-y-auto wrap-anywhere sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>{t('files.configurations.title')}</DialogTitle>
           <DialogDescription>
@@ -77,8 +77,8 @@ export function FileConfigurationsDialog({
         ) : links.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t('files.configurations.empty')}</p>
         ) : (
-          <div className="max-h-96 overflow-y-auto rounded-lg border">
-            <table className="w-full text-left text-sm">
+          <div className="editor-table max-h-96 overflow-y-auto rounded-lg border">
+            <table className="text-left text-sm">
               <thead className="sticky top-0 border-b bg-muted/40 text-muted-foreground">
                 <tr>
                   <th className="px-4 py-3 font-medium">{t('files.configurations.configuration')}</th>
@@ -89,10 +89,11 @@ export function FileConfigurationsDialog({
               <tbody>
                 {links.map((link) => (
                   <tr key={link.configurationId} className="border-b last:border-b-0">
-                    <td className="px-4 py-3">{link.configurationName ?? link.configurationId}</td>
-                    <td className="px-4 py-3">
+                    <td data-label={t('files.configurations.configuration')} className="px-4 py-3">{link.configurationName ?? link.configurationId}</td>
+                    <td data-label={t('files.configurations.upload')} className="px-4 py-3">
                       <input
                         type="checkbox"
+                        aria-label={t('files.configurations.upload') + ' — ' + (link.configurationName ?? link.configurationId)}
                         checked={link.upload === true}
                         onChange={(e) =>
                           setLinks((prev) =>
@@ -105,9 +106,10 @@ export function FileConfigurationsDialog({
                         }
                       />
                     </td>
-                    <td className="px-4 py-3">
+                    <td data-label={t('files.configurations.remove')} className="px-4 py-3">
                       <input
                         type="checkbox"
+                        aria-label={t('files.configurations.remove') + ' — ' + (link.configurationName ?? link.configurationId)}
                         checked={link.remove === true}
                         onChange={(e) =>
                           setLinks((prev) =>

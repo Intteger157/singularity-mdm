@@ -73,7 +73,7 @@ export function WindowsProfileFileDeploymentsEditor({
         <>
           <div className="space-y-4">
             {rules.map((rule, index) => (
-              <div key={rule.id ?? `new-${index}`} className="space-y-3 border border-zinc-700/80 p-4">
+              <div key={rule.id ?? `new-${index}`} className="space-y-3 rounded-lg border p-4">
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-sm font-medium">
                     {t('windowsConfigurations.fileDeployments.ruleTitle', { index: index + 1 })}
@@ -84,6 +84,7 @@ export function WindowsProfileFileDeploymentsEditor({
                     size="icon-sm"
                     className="text-destructive hover:text-destructive"
                     disabled={disabled}
+                    aria-label={t('common.delete')}
                     onClick={() => removeRule(index)}
                   >
                     <Trash2 className="size-4" />
@@ -118,7 +119,6 @@ export function WindowsProfileFileDeploymentsEditor({
                     value={rule.destinationPath}
                     placeholder={t('windowsConfigurations.fileDeployments.destinationPlaceholder')}
                     disabled={disabled}
-                    className="border-zinc-700 bg-zinc-800/80 focus-visible:border-zinc-500 focus-visible:ring-0"
                     onChange={(event) => updateRule(index, { destinationPath: event.target.value })}
                   />
                 </div>
@@ -143,7 +143,6 @@ export function WindowsProfileFileDeploymentsEditor({
                     placeholder={t('windowsConfigurations.fileDeployments.postActionPlaceholder')}
                     disabled={disabled}
                     rows={3}
-                    className="border-zinc-700 bg-zinc-800/80 focus-visible:border-zinc-500 focus-visible:ring-0"
                     onChange={(event) => updateRule(index, { postActionScript: event.target.value })}
                   />
                 </div>

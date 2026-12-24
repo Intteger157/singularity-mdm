@@ -110,6 +110,7 @@ export function WindowsGroupFormDialog({ open, onOpenChange, group }: WindowsGro
   }, [devicesQuery.data])
 
   const isLoadingForm = isEdit && groupDetailQuery.isLoading
+  const loadError = (isEdit && groupDetailQuery.isError) || profilesQuery.isError || devicesQuery.isError
   const isPending = createMutation.isPending || updateMutation.isPending
 
   const handleSave = async () => {
@@ -149,7 +150,7 @@ export function WindowsGroupFormDialog({ open, onOpenChange, group }: WindowsGro
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="border-white/10 bg-[#111] sm:max-w-xl">
+      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>
             {isEdit ? t('windowsGroups.form.editTitle') : t('windowsGroups.form.createTitle')}
@@ -157,13 +158,24 @@ export function WindowsGroupFormDialog({ open, onOpenChange, group }: WindowsGro
           <DialogDescription>{t('windowsGroups.form.description')}</DialogDescription>
         </DialogHeader>
 
-        {isLoadingForm ? (
+        {loadError ? (
+          <div role="alert" className="space-y-3 py-6 text-center">
+            <p className="text-destructive">{t('common.loadError')}</p>
+            <Button variant="outline" onClick={() => {
+              if (groupDetailQuery.isError && isEdit) void groupDetailQuery.refetch()
+              if (profilesQuery.isError) void profilesQuery.refetch()
+              if (devicesQuery.isError) void devicesQuery.refetch()
+            }}>
+              {t('common.retry')}
+            </Button>
+          </div>
+        ) : isLoadingForm ? (
           <div className="flex items-center justify-center gap-2 py-12 text-sm text-muted-foreground">
             <Loader2 className="size-4 animate-spin" />
             {t('common.loading')}
           </div>
         ) : (
-          <div className="space-y-4">
+          <div className="min-h-0 min-w-0 space-y-4 overflow-y-auto px-1 py-1">
             <div className="space-y-2">
               <Label htmlFor="windows-group-name">{t('windowsGroups.form.nameLabel')}</Label>
               <Input
@@ -171,7 +183,6 @@ export function WindowsGroupFormDialog({ open, onOpenChange, group }: WindowsGro
                 value={name}
                 onChange={(event) => setName(event.target.value)}
                 autoComplete="off"
-                className="border-white/10 bg-black/20"
               />
             </div>
 
@@ -182,7 +193,6 @@ export function WindowsGroupFormDialog({ open, onOpenChange, group }: WindowsGro
                 value={description}
                 onChange={(event) => setDescription(event.target.value)}
                 rows={3}
-                className="border-white/10 bg-black/20"
               />
             </div>
 
@@ -196,6 +206,7 @@ export function WindowsGroupFormDialog({ open, onOpenChange, group }: WindowsGro
               ) : (
                 <FlatSelect
                   id="windows-group-configuration"
+                  disabled={isPending}
                   value={configurationId}
                   onChange={setConfigurationId}
                   options={configurationOptions}
@@ -204,7 +215,7 @@ export function WindowsGroupFormDialog({ open, onOpenChange, group }: WindowsGro
               )}
             </div>
 
-            <div className="flex items-start justify-between gap-4 rounded-lg border border-white/10 bg-black/20 px-4 py-3">
+            <div className="flex items-start justify-between gap-4 rounded-lg border bg-muted/30 px-4 py-3">
               <div className="space-y-1">
                 <Label htmlFor="windows-group-is-default" className="text-sm font-medium">
                   {t('windowsGroups.form.isDefault')}
@@ -215,7 +226,6 @@ export function WindowsGroupFormDialog({ open, onOpenChange, group }: WindowsGro
                 id="windows-group-is-default"
                 checked={isDefault}
                 onCheckedChange={setIsDefault}
-                className={isDefault ? 'bg-violet-600 hover:bg-violet-600' : undefined}
               />
             </div>
 
@@ -236,7 +246,7 @@ export function WindowsGroupFormDialog({ open, onOpenChange, group }: WindowsGro
           </Button>
           <Button
             type="button"
-            disabled={isPending || isLoadingForm || !name.trim()}
+            disabled={isPending || isLoadingForm || loadError || !name.trim()}
             onClick={() => void handleSave()}
           >
             {isPending ? t('common.saving') : t('common.save')}

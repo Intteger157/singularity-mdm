@@ -83,15 +83,22 @@ export async function createWindowsDeviceGroup(name: string): Promise<WindowsDev
 }
 
 export async function fetchWindowsDeviceOptions(): Promise<WindowsDeviceOption[]> {
-  const response = await windowsApi.get<{ items: Array<{ id: number; hardwareId: string; hostname: string }> }>(
-    '/devices',
-    { params: { pageNum: 1, pageSize: 200 } },
-  )
-  return response.data.items.map((device) => ({
-    id: device.id,
-    hardwareId: device.hardwareId,
-    label: device.hostname?.trim() ? `${device.hostname} (${device.hardwareId})` : device.hardwareId,
-  }))
+  // The editor submits a complete selection, including devices beyond the first page.
+  const options: WindowsDeviceOption[] = []
+  for (let pageNum = 1; ; pageNum++) {
+    const { data } = await windowsApi.get<{
+      items: Array<{ id: number; hardwareId: string; hostname: string }>
+      totalItemsCount: number
+    }>('/devices', { params: { pageNum, pageSize: 200 } })
+    for (const device of data.items) {
+      options.push({
+        id: device.id,
+        hardwareId: device.hardwareId,
+        label: device.hostname?.trim() ? `${device.hostname} (${device.hardwareId})` : device.hardwareId,
+      })
+    }
+    if (!data.items.length || options.length >= data.totalItemsCount) return options
+  }
 }
 
 export async function fetchWindowsDeviceEffectiveConfig(

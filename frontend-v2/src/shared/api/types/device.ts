@@ -67,6 +67,7 @@ export interface DeviceView {
   id: number
   configurationId: number
   configurationName?: string
+  directProfiles?: Array<{ id: number; name: string }>
   number: string
   description?: string
   lastUpdate?: number

@@ -3,7 +3,7 @@ import type {
   ConfigurationEditorDraft,
   TimeZoneMode,
 } from '@/features/configurations/types/configuration'
-import { getAssignedConfigurationApps } from '@/features/configurations/utils/configuration-app-utils'
+import { getAssignedConfigurationApps } from './configuration-app-utils.ts'
 
 const DEFAULT_UPDATE_FROM = '01:00'
 const DEFAULT_UPDATE_TO = '05:59'

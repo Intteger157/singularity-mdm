@@ -33,7 +33,7 @@ export function AgentRecoveryDialog({ hardwareId, onClose }: { hardwareId: strin
 
   return (
     <Dialog open onOpenChange={(open) => { if (!open) onClose() }}>
-      <DialogContent>
+      <DialogContent className="max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] overflow-y-auto wrap-anywhere sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Recover agent token</DialogTitle>
           <DialogDescription>

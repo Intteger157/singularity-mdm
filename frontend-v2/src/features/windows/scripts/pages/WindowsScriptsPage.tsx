@@ -1,32 +1,26 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Loader2, Pencil, Plus, Trash2 } from 'lucide-react'
+import { Plus, Terminal } from 'lucide-react'
 import { PowerShellScriptFormSheet } from '@/features/windows/scripts/components/PowerShellScriptFormSheet'
 import {
   useDeletePowerShellScriptMutation,
   usePowerShellScriptsQuery,
 } from '@/features/windows/scripts/hooks/use-windows-scripts'
 import type { PowerShellScript } from '@/features/windows/scripts/types/powershell-script'
+import { WindowsDataList } from '@/features/windows/components/WindowsDataList'
+import { formatWindowsTimestamp } from '@/features/windows/lib/format-windows-timestamp'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
 import { ConfirmDeleteDialog } from '@/shared/components/ConfirmDeleteDialog'
 import { usePermissions } from '@/features/auth/hooks/use-permissions'
-import { DATA_TABLE_CLASS, DATA_TABLE_COL_COMPACT, PageContainer, PageHeader } from '@/shared/layout/page-layout'
+import { PageContainer, PageHeader } from '@/shared/layout/page-layout'
 import { toast } from 'sonner'
 
-function formatTimestamp(value: string): string {
-  const parsed = Date.parse(value)
-  if (Number.isNaN(parsed)) {
-    return '—'
-  }
-  return new Intl.DateTimeFormat(undefined, {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  }).format(parsed)
+function matchScript(script: PowerShellScript, query: string) {
+  return script.name.toLowerCase().includes(query) || (script.description ?? '').toLowerCase().includes(query)
 }
 
 export function WindowsScriptsPage() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const { canMutate, canDeleteCritical } = usePermissions()
   const { data, isLoading, error, refetch } = usePowerShellScriptsQuery()
   const deleteMutation = useDeletePowerShellScriptMutation()
@@ -65,87 +59,41 @@ export function WindowsScriptsPage() {
         )}
       </PageHeader>
 
-      <Card>
-        <CardContent className="p-0">
-          {isLoading ? (
-            <div className="flex items-center justify-center gap-2 py-12 text-sm text-muted-foreground">
-              <Loader2 className="size-4 animate-spin" />
-              {t('common.loading')}
-            </div>
-          ) : error ? (
-            <div className="space-y-3 py-12 text-center">
-              <p className="text-sm text-destructive">{t('windowsScripts.loadError')}</p>
-              <Button type="button" variant="outline" onClick={() => void refetch()}>
-                {t('common.retry')}
-              </Button>
-            </div>
-          ) : !data?.length ? (
-            <div className="py-16 text-center text-sm text-muted-foreground">{t('windowsScripts.empty')}</div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className={DATA_TABLE_CLASS}>
-                <thead>
-                  <tr className="border-b bg-muted/30 text-left">
-                    <th className="px-4 py-3 font-medium">{t('windowsScripts.columns.name')}</th>
-                    <th className="px-4 py-3 font-medium">{t('windowsScripts.columns.description')}</th>
-                    <th className={`px-4 py-3 font-medium ${DATA_TABLE_COL_COMPACT}`}>
-                      {t('windowsScripts.columns.context')}
-                    </th>
-                    <th className={`px-4 py-3 font-medium ${DATA_TABLE_COL_COMPACT}`}>
-                      {t('windowsScripts.columns.updated')}
-                    </th>
-                    {canMutate && <th className={`px-4 py-3 font-medium ${DATA_TABLE_COL_COMPACT}`} />}
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.map((script) => (
-                    <tr key={script.id} className="border-b last:border-b-0">
-                      <td className="px-4 py-3 font-medium">{script.name}</td>
-                      <td className="max-w-md px-4 py-3 text-muted-foreground">{script.description || '—'}</td>
-                      <td className={`px-4 py-3 ${DATA_TABLE_COL_COMPACT}`}>
-                        {script.executionContext === 'User'
-                          ? t('windowsScripts.form.contextUser')
-                          : t('windowsScripts.form.contextSystem')}
-                      </td>
-                      <td className={`px-4 py-3 ${DATA_TABLE_COL_COMPACT}`}>{formatTimestamp(script.updatedAt)}</td>
-                      {canMutate && (
-                        <td className={`px-4 py-3 text-right ${DATA_TABLE_COL_COMPACT}`}>
-                          <div className="flex justify-end gap-1">
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon-sm"
-                              aria-label={t('common.edit')}
-                              onClick={() => {
-                                setEditTarget(script)
-                                setFormOpen(true)
-                              }}
-                            >
-                              <Pencil className="size-4" />
-                            </Button>
-                            {canDeleteCritical && (
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon-sm"
-                                className="text-destructive hover:text-destructive"
-                                aria-label={t('common.delete')}
-                                onClick={() => setDeleteTarget(script)}
-                              >
-                                <Trash2 className="size-4" />
-                              </Button>
-                            )}
-                          </div>
-                        </td>
-                      )}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </CardContent>
-      </Card>
+      <WindowsDataList
+        title={t('windowsScripts.title')}
+        icon={Terminal}
+        items={data}
+        isLoading={isLoading}
+        error={error}
+        errorLabel={t('windowsScripts.loadError')}
+        retry={() => void refetch()}
+        emptyLabel={t('windowsScripts.empty')}
+        searchPlaceholder={t('windowsScripts.searchPlaceholder')}
+        match={matchScript}
+        onEdit={canMutate ? (script) => {
+          setEditTarget(script)
+          setFormOpen(true)
+        } : undefined}
+        onDelete={canMutate && canDeleteCritical ? setDeleteTarget : undefined}
+        columns={[
+          { label: t('windowsScripts.columns.name'), render: (script) => script.name },
+          {
+            label: t('windowsScripts.columns.description'),
+            render: (script) => <p className="line-clamp-2">{script.description || '—'}</p>,
+          },
+          {
+            label: t('windowsScripts.columns.context'),
+            render: (script) => script.executionContext === 'User'
+              ? t('windowsScripts.form.contextUser')
+              : t('windowsScripts.form.contextSystem'),
+          },
+          {
+            label: t('windowsScripts.columns.updated'),
+            compact: true,
+            render: (script) => formatWindowsTimestamp(script.updatedAt, i18n.language),
+          },
+        ]}
+      />
 
       <PowerShellScriptFormSheet
         open={formOpen}

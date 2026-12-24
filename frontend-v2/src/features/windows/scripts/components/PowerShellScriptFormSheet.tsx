@@ -13,7 +13,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { NativeSelect } from '@/components/ui/native-select'
+import { FlatSelect } from '@/components/ui/flat-select'
 import {
   Sheet,
   SheetContent,
@@ -122,31 +122,28 @@ export function PowerShellScriptFormSheet({
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="overflow-y-auto sm:max-w-2xl">
-        <SheetHeader>
+      <SheetContent className="overflow-hidden data-[side=right]:w-full data-[side=right]:sm:max-w-2xl">
+        <SheetHeader className="border-b pr-12">
           <SheetTitle>
             {isEdit ? t('windowsScripts.form.editTitle') : t('windowsScripts.form.createTitle')}
           </SheetTitle>
           <SheetDescription>{t('windowsScripts.form.description')}</SheetDescription>
         </SheetHeader>
 
-        <div className="space-y-4 py-4">
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 pb-4">
           {!isEdit ? (
             <div className="space-y-2">
               <Label htmlFor="ps-template">{t('windowsScripts.form.loadTemplate')}</Label>
-              <NativeSelect
+              <FlatSelect
                 id="ps-template"
                 value={selectedPresetId}
                 disabled={isPending}
-                onChange={(event) => handlePresetChange(event.target.value)}
-              >
-                <option value="">{t('windowsScripts.form.loadTemplatePlaceholder')}</option>
-                {POWERSHELL_SCRIPT_PRESETS.map((preset) => (
-                  <option key={preset.id} value={preset.id}>
-                    {preset.name}
-                  </option>
-                ))}
-              </NativeSelect>
+                onChange={handlePresetChange}
+                options={[
+                  { value: '', label: t('windowsScripts.form.loadTemplatePlaceholder') },
+                  ...POWERSHELL_SCRIPT_PRESETS.map((preset) => ({ value: preset.id, label: preset.name })),
+                ]}
+              />
             </div>
           ) : null}
 
@@ -173,17 +170,16 @@ export function PowerShellScriptFormSheet({
 
           <div className="space-y-2">
             <Label htmlFor="ps-context">{t('windowsScripts.form.executionContext')}</Label>
-            <NativeSelect
+            <FlatSelect
               id="ps-context"
               value={executionContext}
               disabled={isPending}
-              onChange={(event) =>
-                setExecutionContext(event.target.value as PowerShellExecutionContext)
-              }
-            >
-              <option value="System">{t('windowsScripts.form.contextSystem')}</option>
-              <option value="User">{t('windowsScripts.form.contextUser')}</option>
-            </NativeSelect>
+              onChange={(value) => setExecutionContext(value as PowerShellExecutionContext)}
+              options={[
+                { value: 'System', label: t('windowsScripts.form.contextSystem') },
+                { value: 'User', label: t('windowsScripts.form.contextUser') },
+              ]}
+            />
           </div>
 
           <div className="space-y-2">
@@ -194,13 +190,13 @@ export function PowerShellScriptFormSheet({
               rows={14}
               disabled={isPending}
               spellCheck={false}
-              className="min-h-[300px] w-full bg-gray-950 p-4 font-mono text-sm text-green-400"
+              className="min-h-[300px] w-full bg-muted/40 p-4 font-mono text-sm leading-relaxed"
               onChange={(event) => setContent(event.target.value)}
             />
           </div>
         </div>
 
-        <SheetFooter>
+        <SheetFooter className="border-t sm:flex-row sm:justify-end">
           <Button type="button" variant="outline" disabled={isPending} onClick={() => onOpenChange(false)}>
             {t('common.cancel')}
           </Button>

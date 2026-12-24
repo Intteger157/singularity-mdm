@@ -1,15 +1,21 @@
+import { formatTimestamp } from '@/shared/lib/format-timestamp'
 import type { DeviceView } from '@/shared/api/types/device'
 
 const NA = 'N/A'
 
-export function formatDeviceTimestamp(ms?: number): string {
-  if (!ms || ms <= 0) return '—'
-  return new Date(ms).toLocaleString()
+export function formatDeviceListTime(ms: number | undefined, language: string) {
+  if (!ms || ms <= 0) return undefined
+  return new Date(ms).toLocaleString(language, { dateStyle: 'short', timeStyle: 'short' })
 }
 
-export function formatDeviceEnrollTime(ms?: number): string {
+export function formatDeviceTimestamp(ms: number | undefined, language: string): string {
+  if (!ms || ms <= 0) return '—'
+  return formatTimestamp(ms, language, true)
+}
+
+export function formatDeviceEnrollTime(ms: number | undefined, language: string): string {
   if (!ms || ms <= 0) return NA
-  return new Date(ms).toLocaleString()
+  return formatTimestamp(ms, language, true)
 }
 
 export function resolveEnrollTime(device: DeviceView): number | undefined {

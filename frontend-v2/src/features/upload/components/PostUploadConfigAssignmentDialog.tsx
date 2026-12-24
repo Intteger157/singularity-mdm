@@ -148,7 +148,7 @@ export function PostUploadConfigAssignmentDialog() {
     >
       <DialogContent
         className={cn(
-          'border-white/10 bg-[#111] sm:max-w-md',
+          'max-h-[calc(100dvh-2rem)] overflow-y-auto wrap-anywhere sm:max-w-md',
           'duration-300 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95',
           'data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95',
         )}
@@ -194,7 +194,6 @@ export function PostUploadConfigAssignmentDialog() {
           <Button
             type="button"
             disabled={isAssigning || !selectedProfileId || configOptions.length === 0}
-            className="bg-gradient-to-r from-blue-600 to-violet-600 text-white hover:from-blue-500 hover:to-violet-500"
             onClick={() => void handleAssign()}
           >
             {isAssigning ? (

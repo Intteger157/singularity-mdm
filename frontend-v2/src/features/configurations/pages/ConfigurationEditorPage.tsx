@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
-import { ArrowLeft } from 'lucide-react'
+import { ArrowLeft, FolderOpen, Package, Palette, Settings2, Shield, SlidersHorizontal } from 'lucide-react'
 import { ConfigurationAppSettingsTab } from '@/features/configurations/components/editor/ConfigurationAppSettingsTab'
 import { ConfigurationApplicationsTab } from '@/features/configurations/components/editor/ConfigurationApplicationsTab'
 import { ConfigurationCommonTab } from '@/features/configurations/components/editor/ConfigurationCommonTab'
@@ -17,6 +17,7 @@ import type { ConfigurationEditorDraft } from '@/features/configurations/types/c
 import type { ConfigurationApplication } from '@/features/configurations/types/configuration'
 import {
   findConfigAppByUsedVersionId,
+  isAssignedConfigurationApp,
 } from '@/features/configurations/utils/configuration-app-utils'
 import {
   createEmptyConfigurationDraft,
@@ -26,7 +27,8 @@ import {
 } from '@/features/configurations/utils/configuration-normalize'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Tabs, TabsContent } from '@/components/ui/tabs'
+import { ManagementTabs } from '@/shared/components/ManagementTabs'
 import { PageContainer } from '@/shared/layout/page-layout'
 import { toast } from 'sonner'
 
@@ -39,7 +41,7 @@ export function ConfigurationEditorPage({ configId, isNew = false }: Configurati
   const { t } = useTranslation()
   const navigate = useNavigate()
   const { data: configuration, isLoading, error } = useConfigurationQuery(isNew ? undefined : configId)
-  const { data: configurationApplications, isLoading: appsLoading, refetch: refetchApps } =
+  const { data: configurationApplications, isLoading: appsLoading, error: appsError, refetch: refetchApps } =
     useConfigurationApplicationsQuery(isNew ? undefined : configId)
   const upsertMutation = useUpsertConfigurationMutation()
 
@@ -150,11 +152,11 @@ export function ConfigurationEditorPage({ configId, isNew = false }: Configurati
     )
   }
 
-  if (!isNew && (error != null || !configuration || !draft)) {
+  if (!isNew && (error != null || appsError != null || !configuration || !draft)) {
     return (
       <div className="rounded-lg border border-destructive/40 bg-card p-8 text-center">
         <p className="text-sm text-destructive">{t('common.loadError')}</p>
-        <Button type="button" variant="outline" className="mt-3" render={<Link to="/configurations" />}>
+        <Button type="button" variant="outline" className="mt-3" nativeButton={false} render={<Link to="/configurations" />}>
           {t('configurations.editor.backToList')}
         </Button>
       </div>
@@ -173,11 +175,11 @@ export function ConfigurationEditorPage({ configId, isNew = false }: Configurati
   return (
     <PageContainer>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div className="flex items-center gap-3">
-          <Button type="button" variant="ghost" size="icon-sm" render={<Link to="/configurations" />}>
+        <div className="flex min-w-0 items-center gap-3">
+          <Button type="button" variant="ghost" size="icon-sm" aria-label={t('configurations.editor.backToList')} nativeButton={false} render={<Link to="/configurations" />}>
             <ArrowLeft className="size-4" />
           </Button>
-          <div>
+          <div className="min-w-0 wrap-anywhere">
             <h1 className="text-xl font-semibold tracking-tight">{pageTitle}</h1>
             <p className="mt-0.5 text-sm text-muted-foreground">
               {isNew ? t('configurations.editor.newSubtitle') : t('configurations.editor.subtitle')}
@@ -199,16 +201,23 @@ export function ConfigurationEditorPage({ configId, isNew = false }: Configurati
       </div>
 
       <Tabs defaultValue="common">
-        <TabsList className="flex-wrap">
-          <TabsTrigger value="common">{t('configurations.editor.tabs.common')}</TabsTrigger>
-          <TabsTrigger value="design">{t('configurations.editor.tabs.design')}</TabsTrigger>
-          <TabsTrigger value="applications">
-            {t('configurations.editor.tabs.applications')}
-          </TabsTrigger>
-          <TabsTrigger value="mdm">{t('configurations.editor.tabs.mdm')}</TabsTrigger>
-          <TabsTrigger value="appSettings">{t('configurations.editor.tabs.appSettings')}</TabsTrigger>
-          <TabsTrigger value="files">{t('configurations.editor.tabs.files')}</TabsTrigger>
-        </TabsList>
+        <ManagementTabs
+          label={pageTitle}
+          tabs={[
+            { value: 'common', label: t('configurations.editor.tabs.common'), icon: SlidersHorizontal },
+            { value: 'design', label: t('configurations.editor.tabs.design'), icon: Palette },
+            {
+              value: 'applications', label: t('configurations.editor.tabs.applications'), icon: Package,
+              count: applications.filter(isAssignedConfigurationApp).length,
+            },
+            { value: 'mdm', label: t('configurations.editor.tabs.mdm'), icon: Shield },
+            {
+              value: 'appSettings', label: t('configurations.editor.tabs.appSettings'), icon: Settings2,
+              count: draft.applicationSettings?.length,
+            },
+            { value: 'files', label: t('configurations.editor.tabs.files'), icon: FolderOpen, count: draft.files?.length },
+          ]}
+        />
 
         <TabsContent value="common">
           <ConfigurationCommonTab draft={draft} onChange={handleChange} />

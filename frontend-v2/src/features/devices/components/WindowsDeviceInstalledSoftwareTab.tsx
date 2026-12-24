@@ -1,10 +1,12 @@
+import { DeviceTableSearch } from '@/features/devices/components/DeviceTableSearch'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useQueryClient } from '@tanstack/react-query'
 import { Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { useDeviceDetailCommandToast } from '@/features/devices/context/device-detail-command-toast-context'
-import { queueWindowsDeviceCommand, type DeviceCommandLogEntry, type DeviceCommandLogListResponse } from '@/features/windows/api/windows-api'
+import { getPendingUninstalls } from '@/features/devices/utils/pending-uninstalls'
+import { queueWindowsDeviceCommand, type DeviceCommandLogListResponse } from '@/features/windows/api/windows-api'
 import { useWindowsDeviceCommandLogsQuery } from '@/features/windows/hooks/use-windows-device-command-logs-query'
 import { windowsDeviceDetailQueryKeys } from '@/features/windows/hooks/windows-device-detail-query-keys'
 import type { InstalledSoftware } from '@/shared/api/types/device-detail'
@@ -20,33 +22,23 @@ interface WindowsDeviceInstalledSoftwareTabProps {
   software: InstalledSoftware[]
 }
 
-function uninstallStatusByApp(logs: DeviceCommandLogEntry[]) {
-  const statuses = new Map<string, DeviceCommandLogEntry['status']>()
-  for (const log of logs) {
-    if (log.commandName !== 'UninstallApp' && log.commandName !== 'UninstallAppWithSHA256') continue
-    try {
-      const { appName, uninstallString } = JSON.parse(log.payload) as { appName?: string; uninstallString?: string }
-      const key = JSON.stringify([appName, uninstallString])
-      if (!statuses.has(key)) statuses.set(key, log.status)
-    } catch {
-      continue
-    }
-  }
-  return statuses
-}
-
 export function WindowsDeviceInstalledSoftwareTab({
   hardwareId,
   software,
 }: WindowsDeviceInstalledSoftwareTabProps) {
   const { t } = useTranslation()
+  const [query, setQuery] = useState('')
   const { canUsePrivilegedTools } = usePermissions()
   const { trackActionLogCommand } = useDeviceDetailCommandToast()
   const queryClient = useQueryClient()
   const { data: logs } = useWindowsDeviceCommandLogsQuery(hardwareId)
-  const statuses = uninstallStatusByApp(logs?.items ?? [])
+  const isUninstallPending = getPendingUninstalls(logs?.items ?? [])
   const [isQueueing, setIsQueueing] = useState(false)
 
+  const search = query.trim().toLowerCase()
+  const visible = software.filter((item) =>
+    !search || [item.name, item.version, item.publisher].some((value) => value?.toLowerCase().includes(search)),
+  )
   const handleUninstall = async (app: InstalledSoftware) => {
     const uninstallString = app.uninstallString?.trim() ?? ''
     if (!uninstallString) {
@@ -82,10 +74,14 @@ export function WindowsDeviceInstalledSoftwareTab({
 
   return (
     <>
-      <Card className={cn('w-full overflow-visible', OVERVIEW_FLAT_CARD_CLASS)}>
-        <CardContent className="p-0">
+      <Card className={cn('w-full overflow-hidden py-0', OVERVIEW_FLAT_CARD_CLASS)}>
+        <CardContent className="editor-table p-0">
+          <DeviceTableSearch
+            query={query} onChange={setQuery}
+            placeholder={t('deviceDetail.software.search')} count={visible.length}
+          />
           <table className="w-full min-w-full text-left text-sm">
-            <thead className="border-b bg-muted/80 text-muted-foreground">
+            <thead className="border-b bg-muted/40 text-muted-foreground">
                 <tr className="text-muted-foreground">
                   <th className="px-4 py-2.5 font-medium">{t('deviceDetail.software.name')}</th>
                   <th className="px-4 py-2.5 font-medium">{t('deviceDetail.software.version')}</th>
@@ -97,25 +93,23 @@ export function WindowsDeviceInstalledSoftwareTab({
                 </tr>
               </thead>
               <tbody>
-                {software.map((app) => {
+                {visible.map((app) => {
                   const canUninstall = Boolean(app.uninstallString?.trim())
-                  const status = statuses.get(JSON.stringify([app.name, app.uninstallString?.trim()]))
+                  const pending = isUninstallPending(app)
                   return (
                     <tr key={`${app.name}-${app.version}-${app.publisher}`} className="border-b last:border-0">
-                      <td className="px-4 py-2.5 font-medium">{app.name}</td>
-                      <td className="px-4 py-2.5 font-mono text-xs">{app.version}</td>
-                      <td className="px-4 py-2.5 text-muted-foreground">{app.publisher}</td>
-                      <td className="px-4 py-2.5 whitespace-nowrap">{app.installDate}</td>
+                      <td data-label={t('deviceDetail.software.name')} className="px-4 py-2.5 font-medium">{app.name}</td>
+                      <td data-label={t('deviceDetail.software.version')} className="px-4 py-2.5 font-mono text-xs">{app.version}</td>
+                      <td data-label={t('deviceDetail.software.publisher')} className="px-4 py-2.5 text-muted-foreground">{app.publisher}</td>
+                      <td data-label={t('deviceDetail.software.installed')} className="px-4 py-2.5 whitespace-nowrap">{app.installDate}</td>
                       {canUsePrivilegedTools && (
-                        <td className="px-4 py-2.5">
-                          {status === 'Pending' && <Badge variant="outline">{t('deviceDetail.actionLogs.statusLabels.waitingForResult')}</Badge>}
-                          {status === 'Success' && <Badge>{t('deviceDetail.software.uninstallComplete')}</Badge>}
-                          {status === 'Failed' && <Badge variant="destructive">{t('deviceDetail.actionLogs.statusLabels.failed')}</Badge>}
+                        <td data-label={t('deviceDetail.software.actions')} className="px-4 py-2.5">
+                          {pending && <Badge variant="outline">{t('deviceDetail.actionLogs.statusLabels.waitingForResult')}</Badge>}
                           <Button
                             type="button"
                             size="icon-sm"
                             variant="ghost"
-                            disabled={!canUninstall || isQueueing || status === 'Pending'}
+                            disabled={!canUninstall || isQueueing || pending}
                             title={
                               canUninstall
                                 ? t('deviceDetail.software.uninstall')
@@ -135,13 +129,13 @@ export function WindowsDeviceInstalledSoftwareTab({
                     </tr>
                   )
                 })}
-                {software.length === 0 ? (
+                {visible.length === 0 ? (
                   <tr>
                     <td
                       colSpan={canUsePrivilegedTools ? 5 : 4}
                       className="px-4 py-8 text-center text-muted-foreground"
                     >
-                      {t('deviceDetail.software.empty')}
+                      {t(search ? 'common.list.noMatches' : 'deviceDetail.software.empty')}
                     </td>
                   </tr>
                 ) : null}

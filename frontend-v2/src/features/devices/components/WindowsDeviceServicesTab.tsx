@@ -1,3 +1,4 @@
+import { DeviceTableSearch } from '@/features/devices/components/DeviceTableSearch'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useQueryClient } from '@tanstack/react-query'
@@ -41,6 +42,7 @@ function extractRestartErrorMessage(error: unknown): string {
 
 export function WindowsDeviceServicesTab({ hardwareId }: WindowsDeviceServicesTabProps) {
   const { t } = useTranslation()
+  const [query, setQuery] = useState('')
   const { canMutate } = usePermissions()
   const queryClient = useQueryClient()
   const autoRefreshAttemptedRef = useRef(false)
@@ -50,6 +52,10 @@ export function WindowsDeviceServicesTab({ hardwareId }: WindowsDeviceServicesTa
 
   const { data, isLoading, isError, error } = useWindowsDeviceServicesQuery(hardwareId)
   const services = data?.items ?? []
+  const search = query.trim().toLowerCase()
+  const visible = services.filter((item) =>
+    !search || [item.name, item.displayName].some((value) => value?.toLowerCase().includes(search)),
+  )
 
   useEffect(() => {
     autoRefreshAttemptedRef.current = false
@@ -162,9 +168,9 @@ export function WindowsDeviceServicesTab({ hardwareId }: WindowsDeviceServicesTa
     : null
 
   return (
-    <Card className={cn('w-full overflow-visible', OVERVIEW_FLAT_CARD_CLASS)}>
-      <CardContent className="p-0">
-        <div className="flex items-center justify-between gap-3 border-b px-4 py-3">
+    <Card className={cn('w-full overflow-hidden py-0', OVERVIEW_FLAT_CARD_CLASS)}>
+      <CardContent className="editor-table p-0">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3">
           <p className="text-sm text-muted-foreground">{t('deviceDetail.services.subtitle')}</p>
           {/* Refreshing queues a get_services command on the device rather than
               re-reading the console's cache, so it is a write. */}
@@ -186,8 +192,12 @@ export function WindowsDeviceServicesTab({ hardwareId }: WindowsDeviceServicesTa
           <div className="px-4 py-3 text-sm text-destructive">{actionError ?? queryError}</div>
         ) : null}
 
+        <DeviceTableSearch
+          query={query} onChange={setQuery}
+          placeholder={t('deviceDetail.services.search')} count={visible.length}
+        />
         <table className="w-full text-left text-sm">
-          <thead className="border-b bg-muted/80 text-muted-foreground">
+          <thead className="border-b bg-muted/40 text-muted-foreground">
               <tr className="text-muted-foreground">
                 <th className="px-4 py-2.5 font-medium">{t('deviceDetail.services.displayName')}</th>
                 <th className="px-4 py-2.5 font-medium">{t('deviceDetail.services.serviceName')}</th>
@@ -198,14 +208,14 @@ export function WindowsDeviceServicesTab({ hardwareId }: WindowsDeviceServicesTa
               </tr>
             </thead>
             <tbody>
-              {services.map((service) => {
+              {visible.map((service) => {
                 const isRunning = service.status === 'running'
                 const isRestarting = restartingService === service.name
                 return (
                   <tr key={service.name} className="border-b last:border-0">
-                    <td className="px-4 py-2.5 font-medium">{service.displayName || service.name}</td>
-                    <td className="px-4 py-2.5 font-mono text-xs">{service.name}</td>
-                    <td className="px-4 py-2.5">
+                    <td data-label={t('deviceDetail.services.displayName')} className="px-4 py-2.5 font-medium">{service.displayName || service.name}</td>
+                    <td data-label={t('deviceDetail.services.serviceName')} className="px-4 py-2.5 font-mono text-xs">{service.name}</td>
+                    <td data-label={t('deviceDetail.services.status')} className="px-4 py-2.5">
                       <Badge variant={isRunning ? 'default' : 'secondary'}>
                         {isRunning
                           ? t('deviceDetail.services.running')
@@ -213,7 +223,7 @@ export function WindowsDeviceServicesTab({ hardwareId }: WindowsDeviceServicesTa
                       </Badge>
                     </td>
                     {canMutate && (
-                      <td className="px-4 py-2.5">
+                      <td data-label={t('deviceDetail.services.actions')} className="px-4 py-2.5">
                         <Button
                           type="button"
                           variant="ghost"
@@ -229,13 +239,13 @@ export function WindowsDeviceServicesTab({ hardwareId }: WindowsDeviceServicesTa
                   </tr>
                 )
               })}
-              {services.length === 0 && (
+              {visible.length === 0 && (
                 <tr>
                   <td
                     colSpan={canMutate ? 4 : 3}
                     className="px-4 py-8 text-center text-muted-foreground"
                   >
-                    {t('deviceDetail.services.empty')}
+                    {t(search ? 'common.list.noMatches' : 'deviceDetail.services.empty')}
                   </td>
                 </tr>
               )}

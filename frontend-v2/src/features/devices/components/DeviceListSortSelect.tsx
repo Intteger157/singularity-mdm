@@ -1,6 +1,6 @@
-import { ArrowDownUp, ChevronDown } from 'lucide-react'
+import { ArrowDownUp } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { NativeSelect } from '@/components/ui/native-select'
+import { FlatSelect } from '@/components/ui/flat-select'
 import {
   DEVICE_LIST_SORT_PRESETS,
   type DeviceListSortPreset,
@@ -19,27 +19,18 @@ export function DeviceListSortSelect({ platform, value, onChange }: DeviceListSo
   const selectId = `device-list-sort-${platform}`
 
   return (
-    <div className="relative shrink-0">
+    <div className="relative w-full @2xl:w-72">
       <ArrowDownUp
         className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
         aria-hidden="true"
       />
-      <NativeSelect
+      <FlatSelect
         id={selectId}
         aria-label={t('devices.sort.label')}
         value={value}
-        onChange={(event) => onChange(event.target.value)}
-        className="w-[15rem] border-border/80 bg-card pl-9 pr-8 dark:border-[#242424] dark:bg-[#111111]"
-      >
-        {presets.map((preset: DeviceListSortPreset) => (
-          <option key={preset.id} value={preset.id}>
-            {t(preset.labelKey)}
-          </option>
-        ))}
-      </NativeSelect>
-      <ChevronDown
-        className="pointer-events-none absolute right-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-        aria-hidden="true"
+        onChange={onChange}
+        className="bg-background pl-9"
+        options={presets.map((preset: DeviceListSortPreset) => ({ value: preset.id, label: t(preset.labelKey) }))}
       />
     </div>
   )

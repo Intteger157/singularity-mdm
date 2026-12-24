@@ -64,7 +64,7 @@ export function useDashboardAttentionDevicesQuery(platform: Platform, limit = 5)
     queryKey: [...summaryQueryKeys.attention, platform, limit],
     queryFn: async () => {
       const unified = await fetchDashboardAttentionDevices(limit, platform)
-      if (unified.devices.length > 0) {
+      if (unified.devices.length > 0 || !unified.warnings.length) {
         return unified
       }
 

@@ -123,7 +123,7 @@ export function FileFormDialog({ open, onOpenChange, file, onSaved }: FileFormDi
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto wrap-anywhere sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>
             {isEdit ? t('files.form.editTitle') : t('files.form.addTitle')}
@@ -156,9 +156,10 @@ export function FileFormDialog({ open, onOpenChange, file, onSaved }: FileFormDi
 
           {!isEdit && !draft.external && (
             <div className="space-y-2">
-              <Label>{t('files.form.file')}</Label>
+              <Label htmlFor="file-upload">{t('files.form.file')}</Label>
               <Input
                 ref={fileInputRef}
+                id="file-upload"
                 type="file"
                 disabled={updateMutation.isPending}
                 onChange={(e) => void handleUpload(e.target.files)}

@@ -65,7 +65,7 @@ export function WindowsProfileAppsSelector({
             <p className="text-sm text-muted-foreground">{t('windowsConfigurations.requiredApps.noApps')}</p>
           ) : (
             apps.map((app) => (
-              <label key={app.id} className="flex cursor-pointer items-center gap-2 text-sm">
+              <label key={app.id} className="flex cursor-pointer items-center gap-2 text-sm wrap-anywhere">
                 <input
                   type="checkbox"
                   checked={selectedIds.includes(app.id)}
@@ -94,8 +94,11 @@ export function WindowsProfileAppsSelector({
             const latestOptionLabel = formatLatestVersionOptionLabel(app, i18n.language)
             return (
               <div key={assignment.appId} className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-3">
-                <span className="min-w-32 text-sm font-medium">{formatDisplayText(app.name)}</span>
+                <Label htmlFor={`app-version-${app.id}`} className="min-w-32 wrap-anywhere">
+                  {formatDisplayText(app.name)}
+                </Label>
                 <FlatSelect
+                  id={`app-version-${app.id}`}
                   className="sm:max-w-xs"
                   value={value}
                   disabled={disabled}

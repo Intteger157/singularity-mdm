@@ -1,3 +1,4 @@
+import { DeviceTableSearch } from '@/features/devices/components/DeviceTableSearch'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Download, Eye } from 'lucide-react'
@@ -200,12 +201,17 @@ function downloadBatteryReportHtml(output: string) {
 }
 
 export function WindowsDeviceActionLogsTab({ hardwareId }: WindowsDeviceActionLogsTabProps) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const [query, setQuery] = useState('')
   const [selectedOutput, setSelectedOutput] = useState<DeviceCommandLogEntry | null>(null)
   const [showBackgroundLogs, setShowBackgroundLogs] = useState(false)
   const { data, isLoading, isError, error } = useWindowsDeviceCommandLogsQuery(hardwareId)
   const logs = (data?.items ?? []).filter((entry) =>
     showBackgroundLogs ? true : !BACKGROUND_LOG_COMMANDS.has(entry.commandName),
+  )
+  const search = query.trim().toLowerCase()
+  const visible = logs.filter((item) =>
+    !search || [formatLogCommandName(item, t), item.commandName, item.status].some((value) => value?.toLowerCase().includes(search)),
   )
   const selectedSummary = selectedOutput && failureSummary(selectedOutput, t)
 
@@ -241,10 +247,14 @@ export function WindowsDeviceActionLogsTab({ hardwareId }: WindowsDeviceActionLo
           onCheckedChange={setShowBackgroundLogs}
         />
       </div>
-      <Card className={cn('w-full overflow-visible', OVERVIEW_FLAT_CARD_CLASS)}>
-        <CardContent className="p-0">
+      <Card className={cn('w-full overflow-hidden py-0', OVERVIEW_FLAT_CARD_CLASS)}>
+        <CardContent className="editor-table p-0">
+          <DeviceTableSearch
+            query={query} onChange={setQuery}
+            placeholder={t('deviceDetail.actionLogs.search')} count={visible.length}
+          />
           <table className="w-full text-left text-sm">
-            <thead className="border-b bg-muted/80 text-muted-foreground">
+            <thead className="border-b bg-muted/40 text-muted-foreground">
                 <tr className="text-muted-foreground">
                   <th className="px-4 py-2.5 font-medium">{t('deviceDetail.actionLogs.date')}</th>
                   <th className="px-4 py-2.5 font-medium">{t('deviceDetail.actionLogs.command')}</th>
@@ -254,22 +264,22 @@ export function WindowsDeviceActionLogsTab({ hardwareId }: WindowsDeviceActionLo
                 </tr>
               </thead>
               <tbody>
-                {logs.map((entry) => {
+                {visible.map((entry) => {
                   const statusLabel = COMMAND_STATUS_LABELS[entry.status]
                   const summary = failureSummary(entry, t)
                   return (
                     <tr key={entry.id} className="border-b last:border-0">
-                      <td className="px-4 py-2.5 whitespace-nowrap">
-                        {formatDeviceTimestamp(Date.parse(entry.createdAt))}
+                      <td data-label={t('deviceDetail.actionLogs.date')} className="px-4 py-2.5 whitespace-nowrap">
+                        {formatDeviceTimestamp(Date.parse(entry.createdAt), i18n.language)}
                       </td>
-                      <td className="px-4 py-2.5 font-medium">{formatLogCommandName(entry, t)}</td>
-                      <td
+                      <td data-label={t('deviceDetail.actionLogs.command')} className="px-4 py-2.5 font-medium">{formatLogCommandName(entry, t)}</td>
+                      <td data-label={t('deviceDetail.actionLogs.payload')}
                         className="max-w-xs px-4 py-2.5 font-mono text-xs truncate"
                         title={entry.payload}
                       >
                         {formatLogPayload(entry)}
                       </td>
-                      <td className="px-4 py-2.5">
+                      <td data-label={t('deviceDetail.actionLogs.status')} className="px-4 py-2.5">
                         <Badge
                           variant={statusBadgeVariant(entry.status)}
                           className={cn(statusBadgeClassName(entry.status))}
@@ -278,7 +288,7 @@ export function WindowsDeviceActionLogsTab({ hardwareId }: WindowsDeviceActionLo
                         </Badge>
                         {summary && <p className="mt-1 text-xs text-muted-foreground">{summary}</p>}
                       </td>
-                      <td className="px-4 py-2.5">
+                      <td data-label={t('deviceDetail.actionLogs.actions')} className="px-4 py-2.5">
                         <Button
                           size="sm"
                           variant="outline"
@@ -292,10 +302,10 @@ export function WindowsDeviceActionLogsTab({ hardwareId }: WindowsDeviceActionLo
                     </tr>
                   )
                 })}
-                {logs.length === 0 ? (
+                {visible.length === 0 ? (
                   <tr>
                     <td colSpan={5} className="px-4 py-8 text-center text-muted-foreground">
-                      {t('deviceDetail.actionLogs.empty')}
+                      {t(search ? 'common.list.noMatches' : 'deviceDetail.actionLogs.empty')}
                     </td>
                   </tr>
                 ) : null}
@@ -305,7 +315,7 @@ export function WindowsDeviceActionLogsTab({ hardwareId }: WindowsDeviceActionLo
       </Card>
 
       <Dialog open={selectedOutput != null} onOpenChange={(open) => !open && setSelectedOutput(null)}>
-        <DialogContent className="sm:max-w-2xl">
+        <DialogContent className="max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] overflow-y-auto wrap-anywhere sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>{t('deviceDetail.actionLogs.outputTitle')}</DialogTitle>
           </DialogHeader>

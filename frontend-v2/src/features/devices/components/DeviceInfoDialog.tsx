@@ -104,7 +104,7 @@ export function DeviceInfoDialog({ open, onOpenChange, deviceNumber }: DeviceInf
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex max-h-[85vh] max-w-3xl flex-col overflow-hidden sm:max-w-3xl">
+      <DialogContent className="max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] overflow-y-auto wrap-anywhere sm:max-w-3xl">
         <DialogHeader className="shrink-0">
           <DialogTitle>{t('devices.actionsMenu.details')}</DialogTitle>
           <DialogDescription>
@@ -115,7 +115,7 @@ export function DeviceInfoDialog({ open, onOpenChange, deviceNumber }: DeviceInf
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto pr-1">
           <div className="overflow-hidden rounded-md border">
             <table className="w-full text-left text-sm">
-              <thead className="border-b bg-muted/80">
+              <thead className="border-b bg-muted/40">
                 <tr className="text-muted-foreground">
                   <th className="w-[38%] px-3 py-2 font-medium">{t('devices.info.columns.field')}</th>
                   <th className="px-3 py-2 font-medium">{t('devices.info.columns.value')}</th>
@@ -144,9 +144,9 @@ export function DeviceInfoDialog({ open, onOpenChange, deviceNumber }: DeviceInf
           {applications.length > 0 && (
             <div className="space-y-2">
               <h3 className="text-sm font-medium">{t('devices.info.applicationsTitle')}</h3>
-              <div className="overflow-hidden rounded-md border">
+              <div className="editor-table overflow-hidden rounded-md border">
                 <table className="w-full text-left text-sm">
-                  <thead className="border-b bg-muted/80 text-muted-foreground">
+                  <thead className="border-b bg-muted/40 text-muted-foreground">
                     <tr>
                       <th className="px-3 py-2 font-medium">{t('devices.info.applications.name')}</th>
                       <th className="px-3 py-2 font-medium">{t('devices.info.applications.pkg')}</th>
@@ -165,12 +165,12 @@ export function DeviceInfoDialog({ open, onOpenChange, deviceNumber }: DeviceInf
 
                       return (
                         <tr key={`${app.applicationPkg}-${app.applicationName}`} className="border-b last:border-b-0">
-                          <td className="px-3 py-2">{app.applicationName ?? '—'}</td>
-                          <td className="px-3 py-2 font-mono text-xs">{app.applicationPkg ?? '—'}</td>
-                          <td className={cn('px-3 py-2', versionMismatch && 'text-amber-700')}>
+                          <td data-label={t('devices.info.applications.name')} className="px-3 py-2">{app.applicationName ?? '—'}</td>
+                          <td data-label={t('devices.info.applications.pkg')} className="px-3 py-2 font-mono text-xs">{app.applicationPkg ?? '—'}</td>
+                          <td data-label={t('devices.info.applications.installed')} className={cn('px-3 py-2', versionMismatch && 'text-amber-700')}>
                             {app.versionInstalled ?? '—'}
                           </td>
-                          <td className="px-3 py-2">{app.versionRequired ?? '—'}</td>
+                          <td data-label={t('devices.info.applications.required')} className="px-3 py-2">{app.versionRequired ?? '—'}</td>
                         </tr>
                       )
                     })}

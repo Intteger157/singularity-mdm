@@ -1,71 +1,52 @@
 import { Link } from '@tanstack/react-router'
-import { ArrowRight } from 'lucide-react'
+import { ChevronRight } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { DashboardMetrics } from '@/features/dashboard/lib/dashboard-metrics'
-import { dashboardEnterClass, dashboardSectionClass } from '@/features/dashboard/lib/dashboard-styles'
-import { Progress, ProgressIndicator, ProgressTrack } from '@/components/ui/progress'
+import { dashboardTitleClass } from '@/features/dashboard/lib/dashboard-styles'
 import type { Platform } from '@/shared/api/types/platform'
 import { cn } from '@/lib/utils'
 
-interface DashboardApplicationHealthProps {
+const rows = [
+  { key: 'success', color: 'bg-emerald-500' },
+  { key: 'mismatch', color: 'bg-amber-500' },
+  { key: 'failure', color: 'bg-rose-500' },
+] as const
+
+interface ApplicationHealthProps {
   metrics: DashboardMetrics
   platform: Platform
 }
 
-const ROWS = [
-  { key: 'success' as const, countKey: 'installSuccess' as const, tone: 'bg-emerald-500/85' },
-  { key: 'mismatch' as const, countKey: 'installMismatch' as const, tone: 'bg-amber-500/85' },
-  { key: 'failure' as const, countKey: 'installFailure' as const, tone: 'bg-rose-500/85' },
-]
-
-export function DashboardApplicationHealth({ metrics, platform }: DashboardApplicationHealthProps) {
-  const { t } = useTranslation()
-  const maxCount = Math.max(metrics.installTotal, 1)
-
-  const applicationsPath = platform === 'windows' ? '/windows/applications' : '/applications'
+export function DashboardApplicationHealth({ metrics, platform }: ApplicationHealthProps) {
+  const { t, i18n } = useTranslation()
+  const { total, installs } = metrics
 
   return (
-    <section className={cn(dashboardSectionClass(), dashboardEnterClass(4))}>
-      <div className="mb-6 flex items-start justify-between gap-4">
-        <div>
-          <h2 className="text-lg font-semibold tracking-tight">{t('dashboard.applicationHealth.title')}</h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {t('dashboard.applicationHealth.description')}
-          </p>
-        </div>
+    <section className="flex flex-col gap-4 border-t p-4 @xl/overview:border-l @min-[58rem]/overview:border-t-0 @min-[58rem]/overview:p-5">
+      <h2 className={dashboardTitleClass}>
         <Link
-          to={applicationsPath}
-          className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+          to={platform === 'windows' ? '/windows/applications' : '/applications'}
+          className="flex items-center justify-between gap-1 rounded-sm hover:underline"
+          title={t('dashboard.applicationHealth.viewApplications')}
         >
-          {t('dashboard.applicationHealth.viewApplications')}
-          <ArrowRight className="size-3.5" />
+          {t('dashboard.installTitle')}
+          <ChevronRight className="size-4 text-muted-foreground" />
         </Link>
-      </div>
-
-      {metrics.installTotal <= 0 ? (
-        <p className="text-sm text-muted-foreground">{t('dashboard.installEmpty')}</p>
-      ) : (
-        <div className="space-y-4">
-          {ROWS.map((row) => {
-            const count = metrics[row.countKey]
-            const width = Math.max(count > 0 ? 6 : 0, (count / maxCount) * 100)
-            return (
-              <div key={row.key} className="space-y-2">
-                <div className="flex items-center justify-between gap-3 text-sm">
-                  <span className="text-muted-foreground">
-                    {t(`dashboard.applicationHealth.${row.key}`)}
-                  </span>
-                  <span className="font-semibold tabular-nums text-foreground">{count}</span>
-                </div>
-                <Progress value={width} className="gap-0">
-                  <ProgressTrack className="h-2 bg-muted/40 dark:bg-white/5">
-                    <ProgressIndicator className={cn('transition-all duration-500', row.tone)} />
-                  </ProgressTrack>
-                </Progress>
+      </h2>
+      {rows.some(({ key }) => installs[key] > 0) ? (
+        <dl className="flex flex-1 flex-col justify-between gap-3 text-[0.8125rem] tabular-nums @min-[75rem]/overview:text-sm">
+          {rows.map(({ key, color }) => (
+            <div key={key} className="grid grid-cols-[1fr_auto] items-center gap-x-2 gap-y-1.5">
+              <dt className="text-muted-foreground">{t(`dashboard.applicationHealth.${key}`)}</dt>
+              <dd className="font-medium">{installs[key].toLocaleString(i18n.language)}</dd>
+              <div className="col-span-2 h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden>
+                <div className={cn('h-full rounded-full', color)} style={{ width: `${Math.min(100, 100 * installs[key] / total)}%` }} />
               </div>
-            )
-          })}
-        </div>
+            </div>
+          ))}
+        </dl>
+      ) : (
+        <p className="my-auto text-sm text-muted-foreground">{t('dashboard.installEmpty')}</p>
       )}
     </section>
   )

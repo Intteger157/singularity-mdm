@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
-import { ArrowLeft, Plus, Trash2 } from 'lucide-react'
+import { ArrowLeft, Layers, Plus } from 'lucide-react'
 import { ApplicationFormDialog } from '@/features/applications/components/ApplicationFormDialog'
 import { openAppVersionUpgradePrompt } from '@/features/applications/store/app-version-upgrade-store'
 import {
@@ -13,10 +13,9 @@ import type { ApplicationVersion } from '@/features/applications/api/application
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { cn } from '@/lib/utils'
 import { ConfirmDeleteDialog } from '@/shared/components/ConfirmDeleteDialog'
-import { DataTable } from '@/shared/components/DataTable'
-import { DATA_TABLE_COL_COMPACT, PageContainer } from '@/shared/layout/page-layout'
+import { ManagementList } from '@/shared/components/ManagementList'
+import { PageContainer } from '@/shared/layout/page-layout'
 import { toast } from 'sonner'
 
 interface ApplicationVersionsPageProps {
@@ -67,8 +66,6 @@ export function ApplicationVersionsPage({ applicationId }: ApplicationVersionsPa
   const [addOpen, setAddOpen] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState<ApplicationVersion | null>(null)
 
-  const isLoading = appLoading || versionsLoading
-  const error = appError ?? versionsError
   const latestVersionId = application?.latestVersion
 
   const handleDeleteVersion = async () => {
@@ -89,7 +86,7 @@ export function ApplicationVersionsPage({ applicationId }: ApplicationVersionsPa
     }
   }
 
-  if (isLoading) {
+  if (appLoading) {
     return (
       <div className="space-y-4">
         <Skeleton className="h-8 w-64" />
@@ -98,11 +95,11 @@ export function ApplicationVersionsPage({ applicationId }: ApplicationVersionsPa
     )
   }
 
-  if (error != null || !application) {
+  if (appError != null || !application) {
     return (
       <div className="rounded-lg border border-destructive/40 bg-card p-8 text-center">
         <p className="text-sm text-destructive">{t('common.loadError')}</p>
-        <Button type="button" variant="outline" className="mt-3" render={<Link to="/applications" />}>
+        <Button type="button" variant="outline" className="mt-3" nativeButton={false} render={<Link to="/applications" />}>
           {t('applications.versions.backToList')}
         </Button>
       </div>
@@ -121,11 +118,11 @@ export function ApplicationVersionsPage({ applicationId }: ApplicationVersionsPa
   return (
     <PageContainer size="wide">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div className="flex items-center gap-3">
-          <Button type="button" variant="ghost" size="icon-sm" render={<Link to="/applications" />}>
+        <div className="flex min-w-0 items-center gap-3">
+          <Button type="button" variant="ghost" size="icon-sm" aria-label={t('applications.versions.backToList')} nativeButton={false} render={<Link to="/applications" />}>
             <ArrowLeft className="size-4" />
           </Button>
-          <div>
+          <div className="min-w-0 wrap-anywhere">
             <h1 className="text-xl font-semibold tracking-tight">{application.name}</h1>
             <p className="mt-0.5 font-mono text-sm text-muted-foreground">{application.pkg ?? '—'}</p>
           </div>
@@ -140,71 +137,44 @@ export function ApplicationVersionsPage({ applicationId }: ApplicationVersionsPa
 
       <p className="text-sm text-muted-foreground">{t('applications.versions.description')}</p>
 
-      {sortedVersions.length === 0 ? (
-        <div className="rounded-lg border bg-card p-8 text-center text-sm text-muted-foreground">
-          {t('applications.versions.empty')}
-        </div>
-      ) : (
-        <DataTable tableClassName="min-w-[720px]">
-          <thead className="border-b bg-muted/40 text-muted-foreground">
-            <tr>
-              <th className="px-4 py-3 font-medium">{t('applications.columns.version')}</th>
-              <th className={cn('px-4 py-3 font-medium', DATA_TABLE_COL_COMPACT)}>{t('applications.versions.versionCode')}</th>
-              <th className="px-4 py-3 font-medium">{t('applications.versions.urlColumn')}</th>
-              <th className={cn('px-4 py-3 font-medium text-right', DATA_TABLE_COL_COMPACT)}>{t('common.actions')}</th>
-            </tr>
-          </thead>
-            <tbody>
-              {sortedVersions.map((version) => {
-                const isLatest = version.id != null && version.id === latestVersionId
-
-                return (
-                  <tr key={version.id} className="border-b last:border-b-0 hover:bg-muted/30">
-                    <td className="px-4 py-3">
-                      <div className="flex items-center gap-2">
-                        <span className="font-medium">{version.version ?? '—'}</span>
-                        {isLatest && (
-                          <Badge variant="secondary">{t('applications.versions.latest')}</Badge>
-                        )}
-                      </div>
-                      {version.id != null && (
-                        <span className="text-xs text-muted-foreground">
-                          {t('applications.versions.versionId', { id: version.id })}
-                        </span>
-                      )}
-                    </td>
-                    <td className="px-4 py-3">
-                      {version.versionCode != null && version.versionCode !== 0
-                        ? version.versionCode
-                        : '—'}
-                    </td>
-                    <td className="px-4 py-3 max-w-md">
-                      <VersionUrlCell version={version} />
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="flex justify-end">
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon-xs"
-                          title={
-                            version.deletionProhibited
-                              ? t('applications.versions.deleteInUse')
-                              : t('common.delete')
-                          }
-                          className="text-destructive hover:text-destructive"
-                          onClick={() => setDeleteTarget(version)}
-                        >
-                          <Trash2 className="size-3.5" />
-                        </Button>
-                      </div>
-                    </td>
-                  </tr>
-                )
-              })}
-            </tbody>
-        </DataTable>
-      )}
+      <ManagementList
+        title={application.name}
+        icon={Layers}
+        items={sortedVersions}
+        isLoading={versionsLoading}
+        error={versionsError}
+        errorLabel={t('common.loadError')}
+        retry={refetch}
+        emptyLabel={t('applications.versions.empty')}
+        searchPlaceholder={t('applications.versions.search')}
+        match={(version, query) => [version.version, version.versionCode, version.url, version.urlArm64, version.urlArmeabi]
+          .some((value) => String(value ?? '').toLowerCase().includes(query))}
+        columns={[
+          {
+            label: t('applications.columns.version'),
+            render: (version) => (
+              <>
+                <div className="flex flex-wrap items-center gap-2">
+                  {version.version ?? '—'}
+                  {version.id != null && version.id === latestVersionId && (
+                    <Badge variant="secondary">{t('applications.versions.latest')}</Badge>
+                  )}
+                </div>
+                {version.id != null && (
+                  <span className="text-xs text-muted-foreground">
+                    {t('applications.versions.versionId', { id: version.id })}
+                  </span>
+                )}
+              </>
+            ),
+          },
+          { label: t('applications.versions.versionCode'), render: (version) => version.versionCode || '—' },
+          { label: t('applications.versions.urlColumn'), render: (version) => <VersionUrlCell version={version} /> },
+        ]}
+        onDelete={setDeleteTarget}
+        deleteDisabled={(version) => !version.id}
+        deleteTitle={(version) => t(version.deletionProhibited ? 'applications.versions.deleteInUse' : 'common.delete')}
+      />
 
       <ApplicationFormDialog
         open={addOpen}

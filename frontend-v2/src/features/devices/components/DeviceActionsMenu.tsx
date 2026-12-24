@@ -82,7 +82,8 @@ export function DeviceActionsMenu({ device, onAction }: DeviceActionsMenuProps) 
           <Button
             type="button"
             variant="ghost"
-            size="icon-xs"
+            size="icon-sm"
+            aria-label={t('devices.actions.more')}
             title={t('devices.actions.more')}
           />
         }

@@ -21,7 +21,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
-import { NativeSelect } from '@/components/ui/native-select'
+import { FlatSelect } from '@/components/ui/flat-select'
 import { Label } from '@/components/ui/label'
 import { Progress, ProgressIndicator, ProgressTrack, ProgressValue } from '@/components/ui/progress'
 import { toast } from 'sonner'
@@ -359,7 +359,7 @@ export function ApplicationFormDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
+        <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto wrap-anywhere sm:max-w-xl">
           <DialogHeader>
             <DialogTitle>
               {parentApplication
@@ -433,16 +433,16 @@ export function ApplicationFormDialog({
 
             <div className="space-y-2">
               <Label htmlFor="app-arch">{t('configurations.editor.fields.nativeCode')}</Label>
-              <NativeSelect
+              <FlatSelect
                 id="app-arch"
-                className="h-9 px-3"
                 value={application.arch ?? ''}
-                onChange={(e) => setApplication((prev) => ({ ...prev, arch: e.target.value }))}
-              >
-                <option value="">{t('configurations.editor.archUniversal')}</option>
-                <option value="armeabi">{t('configurations.editor.archArmeabi')}</option>
-                <option value="arm64">{t('configurations.editor.archArm64')}</option>
-              </NativeSelect>
+                options={[
+                  { value: '', label: t('configurations.editor.archUniversal') },
+                  { value: 'armeabi', label: t('configurations.editor.archArmeabi') },
+                  { value: 'arm64', label: t('configurations.editor.archArm64') },
+                ]}
+                onChange={(arch) => setApplication((prev) => ({ ...prev, arch }))}
+              />
               {warning && <p className="text-sm text-amber-700 dark:text-amber-300">{warning}</p>}
               {successHint && (
                 <p className="text-sm text-green-700 dark:text-green-300">{successHint}</p>

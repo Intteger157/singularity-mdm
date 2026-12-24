@@ -19,7 +19,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
+import { ManagementSearch } from '@/shared/components/ManagementSearch'
 
 interface DeviceApplicationSettingsDialogProps {
   open: boolean
@@ -112,7 +112,7 @@ export function DeviceApplicationSettingsDialog({
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="max-h-[85vh] max-w-4xl overflow-hidden sm:max-w-4xl">
+        <DialogContent className="max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] overflow-y-auto wrap-anywhere sm:max-w-4xl">
           <DialogHeader>
             <DialogTitle>{t('devices.actionsMenu.appSettings')}</DialogTitle>
             <DialogDescription>
@@ -122,9 +122,9 @@ export function DeviceApplicationSettingsDialog({
 
           <div className="flex flex-col gap-3">
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-              <Input
+              <ManagementSearch
                 value={filter}
-                onChange={(event) => setFilter(event.target.value)}
+                onChange={setFilter}
                 placeholder={t('devices.appSettings.filterPlaceholder')}
               />
               <Button
@@ -139,9 +139,9 @@ export function DeviceApplicationSettingsDialog({
               </Button>
             </div>
 
-            <div className="max-h-[50vh] overflow-auto rounded-md border">
+            <div className="editor-table max-h-[50vh] overflow-auto rounded-md border">
               <table className="w-full text-left text-sm">
-                <thead className="sticky top-0 border-b bg-muted/80 backdrop-blur">
+                <thead className="sticky top-0 border-b bg-muted/40 backdrop-blur">
                   <tr className="text-muted-foreground">
                     <th className="px-3 py-2 font-medium">{t('devices.appSettings.columns.pkg')}</th>
                     <th className="px-3 py-2 font-medium">{t('devices.appSettings.columns.name')}</th>
@@ -154,12 +154,12 @@ export function DeviceApplicationSettingsDialog({
                 <tbody>
                   {filteredSettings.map((setting) => (
                     <tr key={settingKey(setting)} className="border-b last:border-0">
-                      <td className="px-3 py-2 font-mono text-xs">{setting.applicationPkg ?? '—'}</td>
-                      <td className="px-3 py-2">{setting.applicationName ?? '—'}</td>
-                      <td className="px-3 py-2">{setting.name ?? '—'}</td>
-                      <td className="px-3 py-2">{setting.value ?? '—'}</td>
-                      <td className="px-3 py-2 text-muted-foreground">{setting.comment ?? '—'}</td>
-                      <td className="px-3 py-2">
+                      <td data-label={t('devices.appSettings.columns.pkg')} className="px-3 py-2 font-mono text-xs">{setting.applicationPkg ?? '—'}</td>
+                      <td data-label={t('devices.appSettings.columns.name')} className="px-3 py-2">{setting.applicationName ?? '—'}</td>
+                      <td data-label={t('devices.appSettings.columns.key')} className="px-3 py-2">{setting.name ?? '—'}</td>
+                      <td data-label={t('devices.appSettings.columns.value')} className="px-3 py-2">{setting.value ?? '—'}</td>
+                      <td data-label={t('devices.appSettings.columns.comment')} className="px-3 py-2 text-muted-foreground">{setting.comment ?? '—'}</td>
+                      <td data-label={t('common.actions')} className="px-3 py-2">
                         <div className="flex justify-end gap-1">
                           <Button
                             type="button"
@@ -206,7 +206,7 @@ export function DeviceApplicationSettingsDialog({
             >
               {t('devices.appSettings.notify')}
             </Button>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
                 {t('common.cancel')}
               </Button>

@@ -60,7 +60,7 @@ export function useRolesWithMatrixQuery(): {
 
   return {
     roles,
-    isLoading: rolesQuery.isLoading,
+    isLoading: rolesQuery.isLoading || matrixQuery.isLoading,
     error: rolesQuery.error,
     matrixError: matrixQuery.error,
     refetch: () => Promise.all([rolesQuery.refetch(), matrixQuery.refetch()]),

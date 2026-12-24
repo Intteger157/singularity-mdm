@@ -1,10 +1,10 @@
-import { Copy, Link2, Loader2, RefreshCw, Upload } from 'lucide-react'
+import { Copy, Eye, EyeOff, Link2, Loader2, MonitorCog, RefreshCw, ShieldCheck, Terminal, Upload } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { copyTextToClipboard } from '@/shared/lib/copy-to-clipboard'
 import { generateEnrollmentSecret } from '@/shared/lib/generate-enrollment-secret'
-import { Badge } from '@/components/ui/badge'
+import { WindowsStatusBadge } from '@/features/windows/components/WindowsStatusBadge'
 import { Button } from '@/components/ui/button'
 import {
   Card,
@@ -22,7 +22,9 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from '@/components/ui/tooltip'
-import { cn } from '@/lib/utils'
+import { Tabs, TabsContent } from '@/components/ui/tabs'
+import { WindowsTabs } from '@/features/windows/components/WindowsTabs'
+import { formatWindowsTimestamp } from '@/features/windows/lib/format-windows-timestamp'
 import {
   PAGE_FLAT_CARD_CLASS,
   PageContainer,
@@ -67,70 +69,23 @@ function formatFileSize(bytes?: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
 }
 
-function formatUploadedAt(value?: string): string {
-  if (!value) {
-    return '—'
-  }
-  const parsed = Date.parse(value)
-  if (!Number.isFinite(parsed)) {
-    return value
-  }
-  return new Date(parsed).toLocaleString()
-}
-
-interface EnrollmentModeSegmentedControlProps {
-  value: WindowsEnrollmentMode
-  onChange: (mode: WindowsEnrollmentMode) => void
-  tokenLabel: string
-  passwordLabel: string
-}
-
-function EnrollmentModeSegmentedControl({
-  value,
-  onChange,
-  tokenLabel,
-  passwordLabel,
-}: EnrollmentModeSegmentedControlProps) {
-  const options: { mode: WindowsEnrollmentMode; label: string }[] = [
-    { mode: 'token', label: tokenLabel },
-    { mode: 'password', label: passwordLabel },
-  ]
-
+function EnrollmentError({ retry }: { retry: () => void }) {
+  const { t } = useTranslation()
   return (
-    <div
-      className="inline-flex rounded-md border border-border p-0.5"
-      role="radiogroup"
-      aria-label="Enrollment protection mode"
-    >
-      {options.map(({ mode, label }) => {
-        const selected = value === mode
-        return (
-          <button
-            key={mode}
-            type="button"
-            role="radio"
-            aria-checked={selected}
-            onClick={() => onChange(mode)}
-            className={cn(
-              'rounded px-3 py-1.5 text-xs font-medium transition-colors',
-              selected
-                ? 'bg-primary text-primary-foreground'
-                : 'text-muted-foreground hover:bg-muted hover:text-foreground',
-            )}
-          >
-            {label}
-          </button>
-        )
-      })}
+    <div role="alert" className="flex flex-wrap items-center gap-3 text-destructive">
+      {t('common.loadError')}
+      <Button variant="outline" className="text-foreground" onClick={retry}>{t('common.retry')}</Button>
     </div>
   )
 }
 
 export function WindowsEnrollmentPage() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const { canMutate } = usePermissions()
   const queryClient = useQueryClient()
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const [showCommand, setShowCommand] = useState(false)
+  const [revealSecret, setRevealSecret] = useState(false)
   const [uploading, setUploading] = useState(false)
   const [provisioningDraft, setProvisioningDraft] = useState<WindowsEnrollmentProvisioningSettings>({
     provisioningEnabled: false,
@@ -304,7 +259,7 @@ export function WindowsEnrollmentPage() {
 
   const agent = agentQuery.data
   const enrollmentInstructions =
-    securityDraft.enrollmentMode === 'password'
+    savedSecurity.enrollmentMode === 'password'
       ? t('windows.enrollmentPage.instructionsPassword')
       : t('windows.enrollmentPage.instructionsToken')
   const securityModeHint =
@@ -320,323 +275,388 @@ export function WindowsEnrollmentPage() {
           description={t('windows.enrollmentPage.subtitle')}
         />
 
-        <Card size="sm" className={flatCardClassName}>
-          <CardHeader className="pb-2">
-            <CardTitle>{t('windows.enrollmentPage.agentCardTitle')}</CardTitle>
-            <CardDescription className="text-xs">
-              {t('windows.enrollmentPage.agentCardDescription')}
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-3 pb-4">
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge variant={agent?.configured ? 'default' : 'secondary'}>
-                {agent?.configured
-                  ? t('windows.enrollmentPage.agentPublished')
-                  : t('windows.enrollmentPage.agentMissing')}
-              </Badge>
-              {agentQuery.isLoading && (
-                <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-                  <Loader2 className="size-3 animate-spin" />
-                  {t('windows.enrollmentPage.agentLoading')}
-                </span>
-              )}
-            </div>
-
-            {agent?.configured ? (
-              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-md border border-border px-3 py-2 text-sm">
-                <span>
-                  <span className="text-muted-foreground">{t('windows.enrollmentPage.agentFileName')}: </span>
-                  <span className="font-medium">{agent.fileName ?? 'singularity-agent.exe'}</span>
-                </span>
-                <span>
-                  <span className="text-muted-foreground">{t('windows.enrollmentPage.agentVersion')}: </span>
-                  <span className="font-medium">
-                    {agent.version?.trim() || t('windows.enrollmentPage.agentVersionUnknown')}
-                  </span>
-                </span>
-                <span>
-                  <span className="text-muted-foreground">{t('windows.enrollmentPage.agentFileSize')}: </span>
-                  <span className="font-medium">{formatFileSize(agent.fileSize)}</span>
-                </span>
-                <span>
-                  <span className="text-muted-foreground">{t('windows.enrollmentPage.agentUploadedAt')}: </span>
-                  <span className="font-medium">{formatUploadedAt(agent.uploadedAt)}</span>
-                </span>
-              </div>
+        <Tabs
+          defaultValue="install"
+          onValueChange={() => {
+            setRevealSecret(false)
+            setShowCommand(false)
+          }}
+          className="gap-4"
+        >
+          <WindowsTabs
+            label={t('windows.enrollmentPage.title')}
+            tabs={[
+              { value: 'install', label: t('windows.enrollmentPage.tabInstall'), icon: Terminal },
+              { value: 'security', label: t('windows.enrollmentPage.tabSecurity'), icon: ShieldCheck },
+              { value: 'setup', label: t('windows.enrollmentPage.tabSetup'), icon: MonitorCog },
+            ]}
+          />
+          <TabsContent value="install" className="space-y-4">
+            {agentQuery.isError ? (
+              <EnrollmentError retry={() => void agentQuery.refetch()} />
+            ) : agentQuery.isLoading ? (
+              <p role="status" className="text-sm text-muted-foreground">{t('common.loading')}</p>
             ) : (
-              <p className="rounded-md border border-dashed border-border px-3 py-2 text-sm text-muted-foreground">
-                {t('windows.enrollmentPage.agentMissingHint')}
-              </p>
-            )}
+              <Card className={flatCardClassName}>
+                <CardHeader>
+                  <CardTitle>{t('windows.enrollmentPage.agentCardTitle')}</CardTitle>
+                  <CardDescription>
+                    {t('windows.enrollmentPage.agentCardDescription')}
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <WindowsStatusBadge active={Boolean(agent?.configured)}>
+                      {agent?.configured
+                        ? t('windows.enrollmentPage.agentPublished')
+                        : t('windows.enrollmentPage.agentMissing')}
+                    </WindowsStatusBadge>
+                  </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept=".exe,application/octet-stream"
-                className="hidden"
-                onChange={(event) => {
-                  const file = event.target.files?.[0]
-                  void handleFileSelected(file)
-                  event.target.value = ''
-                }}
-              />
-              {canMutate && (
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  className="gap-2"
-                  disabled={uploading}
-                  onClick={() => fileInputRef.current?.click()}
-                >
-                  {uploading ? <Loader2 className="size-4 animate-spin" /> : <Upload className="size-4" />}
-                  {agent?.configured
-                    ? t('windows.enrollmentPage.agentReplaceButton')
-                    : t('windows.enrollmentPage.agentUploadButton')}
-                </Button>
-              )}
-              {agent?.publicUrl ? (
-                <Tooltip>
-                  <TooltipTrigger
-                    render={
+                  {agent?.configured ? (
+                    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-lg bg-muted/50 px-3 py-3 text-sm wrap-anywhere">
+                      <span>
+                        <span className="text-muted-foreground">{t('windows.enrollmentPage.agentFileName')}: </span>
+                        <span className="font-medium">{agent.fileName ?? 'singularity-agent.exe'}</span>
+                      </span>
+                      <span>
+                        <span className="text-muted-foreground">{t('windows.enrollmentPage.agentVersion')}: </span>
+                        <span className="font-medium">
+                          {agent.version?.trim() || t('windows.enrollmentPage.agentVersionUnknown')}
+                        </span>
+                      </span>
+                      <span>
+                        <span className="text-muted-foreground">{t('windows.enrollmentPage.agentFileSize')}: </span>
+                        <span className="font-medium">{formatFileSize(agent.fileSize)}</span>
+                      </span>
+                      <span>
+                        <span className="text-muted-foreground">{t('windows.enrollmentPage.agentUploadedAt')}: </span>
+                        <span className="font-medium">{formatWindowsTimestamp(agent.uploadedAt, i18n.language)}</span>
+                      </span>
+                    </div>
+                  ) : (
+                    <p className="rounded-md border border-dashed border-border px-3 py-2 text-sm wrap-anywhere text-muted-foreground">
+                      {t('windows.enrollmentPage.agentMissingHint')}
+                    </p>
+                  )}
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept=".exe,application/octet-stream"
+                      className="hidden"
+                      onChange={(event) => {
+                        const file = event.target.files?.[0]
+                        void handleFileSelected(file)
+                        event.target.value = ''
+                      }}
+                    />
+                    {canMutate && (
                       <Button
                         type="button"
-                        variant="outline"
-                        size="icon-sm"
-                        aria-label={t('windows.enrollmentPage.copyUrl')}
-                        onClick={() => void handleCopyAgentUrl()}
+                        variant="secondary"
+                        className="h-auto min-h-8 max-w-full gap-2 whitespace-normal wrap-anywhere"
+                        disabled={uploading}
+                        onClick={() => fileInputRef.current?.click()}
                       >
-                        <Link2 className="size-4" />
+                        {uploading ? <Loader2 className="size-4 animate-spin" /> : <Upload className="size-4" />}
+                        {agent?.configured
+                          ? t('windows.enrollmentPage.agentReplaceButton')
+                          : t('windows.enrollmentPage.agentUploadButton')}
                       </Button>
-                    }
-                  />
-                  <TooltipContent>{t('windows.enrollmentPage.copyUrl')}</TooltipContent>
-                </Tooltip>
-              ) : null}
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card size="sm" className={flatCardClassName}>
-          <CardHeader className="pb-2">
-            <CardTitle>{t('windows.enrollmentPage.securityCardTitle')}</CardTitle>
-            <CardDescription className="text-xs">
-              {t('windows.enrollmentPage.securityCardDescription')}
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-3 pb-4">
-            {securityQuery.isLoading ? (
-              <div className="inline-flex items-center gap-2 text-sm text-muted-foreground">
-                <Loader2 className="size-4 animate-spin" />
-                {t('windows.enrollmentPage.securityLoading')}
-              </div>
-            ) : (
-              <>
-                <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="space-y-1.5">
-                    <Label className="text-xs">{t('windows.enrollmentPage.securityModeLabel')}</Label>
-                    <EnrollmentModeSegmentedControl
-                      value={securityDraft.enrollmentMode}
-                      onChange={(mode) =>
-                        setSecurityDraft((current) => ({ ...current, enrollmentMode: mode }))
-                      }
-                      tokenLabel={t('windows.enrollmentPage.securityModeToken')}
-                      passwordLabel={t('windows.enrollmentPage.securityModePassword')}
-                    />
+                    )}
+                    {agent?.publicUrl ? (
+                      <Tooltip>
+                        <TooltipTrigger
+                          render={
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="icon-sm"
+                              aria-label={t('windows.enrollmentPage.copyUrl')}
+                              onClick={() => void handleCopyAgentUrl()}
+                            >
+                              <Link2 className="size-4" />
+                            </Button>
+                          }
+                        />
+                        <TooltipContent>{t('windows.enrollmentPage.copyUrl')}</TooltipContent>
+                      </Tooltip>
+                    ) : null}
                   </div>
-                  <p className="max-w-md text-xs text-muted-foreground sm:text-right">{securityModeHint}</p>
-                </div>
-
-                <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <Label htmlFor="windows-enrollment-secret" className="text-xs">
-                      {t('windows.enrollmentPage.securitySecret')}
-                    </Label>
-                    <Input
-                      id="windows-enrollment-secret"
-                      type="text"
-                      className="font-mono"
-                      value={securityDraft.enrollmentSecret}
-                      onChange={(event) =>
-                        setSecurityDraft((current) => ({
-                          ...current,
-                          enrollmentSecret: event.target.value,
-                        }))
-                      }
-                      autoComplete="off"
-                      spellCheck={false}
-                    />
+                </CardContent>
+              </Card>
+            )}
+            {securityIsDirty && (
+              <p role="status" className="text-sm text-muted-foreground">{t('windows.enrollmentPage.unsaved')}</p>
+            )}
+            {securityQuery.isError ? (
+              <EnrollmentError retry={() => void securityQuery.refetch()} />
+            ) : securityQuery.isLoading ? (
+              <p role="status" className="text-sm text-muted-foreground">{t('common.loading')}</p>
+            ) : (
+              <Card className={flatCardClassName}>
+                <CardHeader className="flex flex-col items-start justify-between gap-3 sm:flex-row">
+                  <div className="space-y-1">
+                    <CardTitle>{t('windows.enrollmentPage.cardTitle')}</CardTitle>
+                    <CardDescription>
+                      {t('windows.enrollmentPage.cardDescription')}
+                    </CardDescription>
                   </div>
                   <Button
                     type="button"
                     variant="secondary"
-                    size="sm"
-                    className="shrink-0 gap-2"
-                    onClick={handleGenerateSecuritySecret}
+                    className="shrink-0 gap-1.5"
+                    onClick={() => void handleCopyCommand()}
                   >
-                    <RefreshCw className="size-4" />
-                    {t('windows.enrollmentPage.securityGenerate')}
+                    <Copy className="size-4" />
+                    {t('windows.enrollmentPage.copyCommand')}
                   </Button>
-                  {canMutate && (
-                    <Button
-                      type="button"
-                      size="sm"
-                      className="shrink-0"
-                      disabled={!securityIsDirty || securityMutation.isPending || securityQuery.isLoading}
-                      onClick={handleSaveSecurity}
-                    >
-                      {securityMutation.isPending ? (
-                        <>
-                          <Loader2 className="mr-2 size-4 animate-spin" />
-                          {t('windows.enrollmentPage.securitySaving')}
-                        </>
-                      ) : (
-                        t('windows.enrollmentPage.securitySave')
-                      )}
-                    </Button>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  {savedSecurity.enrollmentMode === 'token' && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-muted/50 p-3">
+                      <p className="text-sm">{t('windows.enrollmentPage.tokenNotice')}</p>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        aria-expanded={showCommand}
+                        onClick={() => setShowCommand((visible) => !visible)}
+                      >
+                        {showCommand ? <EyeOff /> : <Eye />}
+                        {t(showCommand ? 'windows.enrollmentPage.hideCommand' : 'windows.enrollmentPage.showCommand')}
+                      </Button>
+                    </div>
                   )}
-                </div>
-              </>
+                  {(savedSecurity.enrollmentMode === 'password' || showCommand) && (
+                    <pre className="rounded-lg border bg-muted/40 p-3 text-xs leading-relaxed sm:text-sm">
+                      <code className="block wrap-anywhere whitespace-pre-wrap">{bootstrapCommand}</code>
+                    </pre>
+                  )}
+                  <p className="text-sm">{enrollmentInstructions}</p>
+
+                  <p className="text-xs wrap-anywhere text-muted-foreground">{t('windows.enrollmentPage.agentBinaryHint')}</p>
+                </CardContent>
+              </Card>
             )}
-          </CardContent>
-        </Card>
-
-        <Card size="sm" className={flatCardClassName}>
-          <CardHeader className="pb-2">
-            <CardTitle>{t('windows.enrollmentPage.provisioningCardTitle')}</CardTitle>
-            <CardDescription className="text-xs">
-              {t('windows.enrollmentPage.provisioningCardDescription')}
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-3 pb-4">
-            {provisioningQuery.isLoading ? (
-              <div className="inline-flex items-center gap-2 text-sm text-muted-foreground">
-                <Loader2 className="size-4 animate-spin" />
-                {t('windows.enrollmentPage.provisioningLoading')}
-              </div>
-            ) : (
-              <>
-                <div className="flex items-start justify-between gap-4 rounded-md border border-border px-3 py-2">
-                  <div className="min-w-0 space-y-0.5">
-                    <label
-                      htmlFor="windows-enrollment-create-local-admin"
-                      className="text-sm font-medium"
-                    >
-                      {t('windows.enrollmentPage.provisioningEnabled')}
-                    </label>
-                    <p className="text-xs text-muted-foreground">
-                      {t('windows.enrollmentPage.provisioningEnabledHint')}
-                    </p>
+          </TabsContent>
+          <TabsContent value="security">
+            <Card className={flatCardClassName}>
+              <CardHeader>
+                <CardTitle>{t('windows.enrollmentPage.securityCardTitle')}</CardTitle>
+                <CardDescription>
+                  {t('windows.enrollmentPage.securityCardDescription')}
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                {securityQuery.isError ? (
+                  <EnrollmentError retry={() => void securityQuery.refetch()} />
+                ) : securityQuery.isLoading ? (
+                  <div className="inline-flex items-center gap-2 text-sm text-muted-foreground">
+                    <Loader2 className="size-4 animate-spin" />
+                    {t('windows.enrollmentPage.securityLoading')}
                   </div>
-                  <Switch
-                    id="windows-enrollment-create-local-admin"
-                    checked={provisioningDraft.provisioningEnabled}
-                    onCheckedChange={(checked) =>
-                      setProvisioningDraft((current) => ({ ...current, provisioningEnabled: checked }))
-                    }
-                    className="mt-0.5"
-                  />
-                </div>
+                ) : (
+                  <>
+                    <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
+                      <fieldset disabled={!canMutate || securityMutation.isPending} className="space-y-2">
+                        <legend className="text-sm font-medium">{t('windows.enrollmentPage.securityModeLabel')}</legend>
+                        <div className="flex flex-wrap gap-4">
+                          {(['token', 'password'] as const).map((mode) => (
+                            <label key={mode} className="flex items-center gap-2 text-sm">
+                              <input
+                                type="radio"
+                                name="enrollment-mode"
+                                className="size-4 accent-primary"
+                                value={mode}
+                                checked={securityDraft.enrollmentMode === mode}
+                                onChange={() => setSecurityDraft((current) => ({ ...current, enrollmentMode: mode }))}
+                              />
+                              {t(mode === 'token' ? 'windows.enrollmentPage.securityModeToken' : 'windows.enrollmentPage.securityModePassword')}
+                            </label>
+                          ))}
+                        </div>
+                      </fieldset>
+                      <p className="max-w-md text-xs text-muted-foreground lg:text-right">{securityModeHint}</p>
+                    </div>
 
-                {provisioningDraft.provisioningEnabled ? (
-                  <div className="grid gap-3 rounded-md border border-border px-3 py-3 sm:grid-cols-2">
-                    <div className="space-y-1">
-                      <Label htmlFor="windows-enrollment-admin-username" className="text-xs">
-                        {t('windows.enrollmentPage.provisioningUsername')}
-                      </Label>
-                      <Input
-                        id="windows-enrollment-admin-username"
-                        value={provisioningDraft.adminUsername}
-                        onChange={(event) =>
-                          setProvisioningDraft((current) => ({
-                            ...current,
-                            adminUsername: event.target.value,
-                          }))
+                    <div className="flex flex-col gap-2 lg:flex-row lg:items-end">
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <Label htmlFor="windows-enrollment-secret" className="text-xs">
+                          {t('windows.enrollmentPage.securitySecret')}
+                        </Label>
+                        <div className="relative">
+                          <Input
+                            id="windows-enrollment-secret"
+                            type={revealSecret ? 'text' : 'password'}
+                            readOnly={!canMutate || securityMutation.isPending}
+                            className="pr-10 font-mono"
+                            value={securityDraft.enrollmentSecret}
+                            onChange={(event) =>
+                              setSecurityDraft((current) => ({
+                                ...current,
+                                enrollmentSecret: event.target.value,
+                              }))
+                            }
+                            autoComplete="off"
+                            spellCheck={false}
+                          />
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-sm"
+                            className="absolute top-0.5 right-1"
+                            aria-label={t(revealSecret ? 'login.hidePassword' : 'login.showPassword')}
+                            onClick={() => setRevealSecret((visible) => !visible)}
+                          >
+                            {revealSecret ? <EyeOff /> : <Eye />}
+                          </Button>
+                        </div>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        className="shrink-0 gap-2"
+                        disabled={!canMutate || securityMutation.isPending}
+                        onClick={handleGenerateSecuritySecret}
+                      >
+                        <RefreshCw className="size-4" />
+                        {t('windows.enrollmentPage.securityGenerate')}
+                      </Button>
+                      {canMutate && (
+                        <Button
+                          type="button"
+                          className="shrink-0"
+                          disabled={!securityIsDirty || securityMutation.isPending || securityQuery.isLoading}
+                          onClick={handleSaveSecurity}
+                        >
+                          {securityMutation.isPending ? (
+                            <>
+                              <Loader2 className="mr-2 size-4 animate-spin" />
+                              {t('windows.enrollmentPage.securitySaving')}
+                            </>
+                          ) : (
+                            t('windows.enrollmentPage.securitySave')
+                          )}
+                        </Button>
+                      )}
+                    </div>
+                  </>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+          <TabsContent value="setup">
+            <Card className={flatCardClassName}>
+              <CardHeader>
+                <CardTitle>{t('windows.enrollmentPage.provisioningCardTitle')}</CardTitle>
+                <CardDescription>
+                  {t('windows.enrollmentPage.provisioningCardDescription')}
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                {provisioningQuery.isError ? (
+                  <EnrollmentError retry={() => void provisioningQuery.refetch()} />
+                ) : provisioningQuery.isLoading ? (
+                  <div className="inline-flex items-center gap-2 text-sm text-muted-foreground">
+                    <Loader2 className="size-4 animate-spin" />
+                    {t('windows.enrollmentPage.provisioningLoading')}
+                  </div>
+                ) : (
+                  <>
+                    <div className="flex items-start justify-between gap-4 rounded-md border border-border px-3 py-2">
+                      <div className="min-w-0 space-y-0.5">
+                        <label
+                          htmlFor="windows-enrollment-create-local-admin"
+                          className="text-sm font-medium"
+                        >
+                          {t('windows.enrollmentPage.provisioningEnabled')}
+                        </label>
+                        <p className="text-xs text-muted-foreground">
+                          {t('windows.enrollmentPage.provisioningEnabledHint')}
+                        </p>
+                      </div>
+                      <Switch
+                        id="windows-enrollment-create-local-admin"
+                        disabled={!canMutate || provisioningMutation.isPending}
+                        checked={provisioningDraft.provisioningEnabled}
+                        onCheckedChange={(checked) =>
+                          setProvisioningDraft((current) => ({ ...current, provisioningEnabled: checked }))
                         }
-                        autoComplete="off"
+                        className="mt-0.5"
                       />
                     </div>
-                    <div className="space-y-1">
-                      <Label htmlFor="windows-enrollment-admin-password" className="text-xs">
-                        {t('windows.enrollmentPage.provisioningPassword')}
-                      </Label>
-                      <Input
-                        id="windows-enrollment-admin-password"
-                        type="password"
-                        value={provisioningDraft.adminPassword}
-                        onChange={(event) =>
-                          setProvisioningDraft((current) => ({
-                            ...current,
-                            adminPassword: event.target.value,
-                          }))
-                        }
-                        autoComplete="new-password"
-                      />
-                    </div>
-                  </div>
-                ) : null}
 
-                <div className="flex flex-wrap items-center gap-3">
-                  {canMutate && (
-                    <Button
-                      type="button"
-                      size="sm"
-                      disabled={provisioningMutation.isPending || provisioningQuery.isLoading}
-                      onClick={handleSaveProvisioning}
-                    >
-                      {provisioningMutation.isPending ? (
-                        <>
-                          <Loader2 className="mr-2 size-4 animate-spin" />
-                          {t('windows.enrollmentPage.provisioningSaving')}
-                        </>
-                      ) : (
-                        t('windows.enrollmentPage.provisioningSave')
+                    {provisioningDraft.provisioningEnabled ? (
+                      <div className="grid gap-3 rounded-md border border-border px-3 py-3 sm:grid-cols-2">
+                        <div className="space-y-1">
+                          <Label htmlFor="windows-enrollment-admin-username" className="text-xs">
+                            {t('windows.enrollmentPage.provisioningUsername')}
+                          </Label>
+                          <Input
+                            id="windows-enrollment-admin-username"
+                            readOnly={!canMutate}
+                            value={provisioningDraft.adminUsername}
+                            onChange={(event) =>
+                              setProvisioningDraft((current) => ({
+                                ...current,
+                                adminUsername: event.target.value,
+                              }))
+                            }
+                            autoComplete="off"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <Label htmlFor="windows-enrollment-admin-password" className="text-xs">
+                            {t('windows.enrollmentPage.provisioningPassword')}
+                          </Label>
+                          <Input
+                            id="windows-enrollment-admin-password"
+                            type="password"
+                            readOnly={!canMutate}
+                            value={provisioningDraft.adminPassword}
+                            onChange={(event) =>
+                              setProvisioningDraft((current) => ({
+                                ...current,
+                                adminPassword: event.target.value,
+                              }))
+                            }
+                            autoComplete="new-password"
+                          />
+                        </div>
+                      </div>
+                    ) : null}
+
+                    <div className="flex flex-wrap items-center gap-3">
+                      {canMutate && (
+                        <Button
+                          type="button"
+                          disabled={provisioningMutation.isPending || provisioningQuery.isLoading}
+                          onClick={handleSaveProvisioning}
+                        >
+                          {provisioningMutation.isPending ? (
+                            <>
+                              <Loader2 className="mr-2 size-4 animate-spin" />
+                              {t('windows.enrollmentPage.provisioningSaving')}
+                            </>
+                          ) : (
+                            t('windows.enrollmentPage.provisioningSave')
+                          )}
+                        </Button>
                       )}
-                    </Button>
-                  )}
-                  {provisioningDraft.provisioningEnabled ? (
-                    <p className="text-xs text-muted-foreground">
-                      {t('windows.enrollmentPage.provisioningRebootHint')}
-                    </p>
-                  ) : null}
-                </div>
-              </>
-            )}
-          </CardContent>
-        </Card>
-
-        <Card size="sm" className={flatCardClassName}>
-          <CardHeader className="flex flex-row items-start justify-between gap-4 space-y-0 pb-2">
-            <div className="space-y-1">
-              <CardTitle>{t('windows.enrollmentPage.cardTitle')}</CardTitle>
-              <CardDescription className="text-xs">
-                {t('windows.enrollmentPage.cardDescription')}
-              </CardDescription>
-            </div>
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              className="shrink-0 gap-1.5"
-              onClick={() => void handleCopyCommand()}
-            >
-              <Copy className="size-4" />
-              {t('windows.enrollmentPage.copyCommand')}
-            </Button>
-          </CardHeader>
-          <CardContent className="space-y-3 pb-4">
-            <pre className="overflow-x-auto rounded-md border border-border bg-background p-3 text-xs leading-relaxed sm:text-sm">
-              <code className="block min-w-max whitespace-pre">{bootstrapCommand}</code>
-            </pre>
-
-            <div className="rounded-md border border-dashed border-border px-3 py-2 text-xs leading-relaxed text-muted-foreground">
-              {enrollmentInstructions}
-            </div>
-
-            <p className="text-xs text-muted-foreground">{t('windows.enrollmentPage.agentBinaryHint')}</p>
-          </CardContent>
-        </Card>
+                      {provisioningDraft.provisioningEnabled ? (
+                        <p className="text-xs text-muted-foreground">
+                          {t('windows.enrollmentPage.provisioningRebootHint')}
+                        </p>
+                      ) : null}
+                    </div>
+                  </>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+        </Tabs>
       </PageContainer>
     </TooltipProvider>
   )

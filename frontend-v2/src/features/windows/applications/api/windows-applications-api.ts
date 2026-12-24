@@ -39,6 +39,33 @@ export async function fetchSoftwareApp(id: number): Promise<SoftwareApp> {
   return response.data
 }
 
+export interface ApplicationProfile {
+  profileId: number
+  name: string
+  isActive: boolean
+  policy: string
+}
+
+export interface ApplicationProfileChange {
+  profileId: number
+  previous: string
+  policy: string
+}
+
+export interface VersionProfilePlan {
+  latestVersionId: number
+  items: ApplicationProfileChange[]
+}
+
+export async function fetchApplicationProfiles(id: number): Promise<ApplicationProfile[]> {
+  const response = await windowsApi.get<{ items: ApplicationProfile[] }>(`/apps/${id}/profiles`)
+  return response.data.items
+}
+
+export async function updateApplicationProfiles(id: number, items: ApplicationProfileChange[]) {
+  await windowsApi.put(`/apps/${id}/profiles`, { items })
+}
+
 export async function createSoftwareApp(payload: CreateApplicationPayload): Promise<SoftwareApp> {
   const response = await windowsApi.post<SoftwareApp>('/apps', payload)
   return response.data
@@ -51,10 +78,10 @@ export async function updateSoftwareApp(id: number, payload: UpdateApplicationPa
 
 export async function createApplicationVersion(
   appId: number,
-  payload: CreateApplicationVersionPayload,
-): Promise<SoftwareApp> {
-  await windowsApi.post(`/apps/${appId}/versions`, payload)
-  return fetchSoftwareApp(appId)
+  payload: CreateApplicationVersionPayload & { profilePlan: VersionProfilePlan },
+): Promise<ApplicationVersion> {
+  const response = await windowsApi.post<ApplicationVersion>(`/apps/${appId}/versions`, payload)
+  return response.data
 }
 
 export async function deleteApplicationVersion(appId: number, versionId: number): Promise<void> {
@@ -76,6 +103,7 @@ export async function deleteSoftwareApp(id: number): Promise<void> {
 
 export interface UploadSoftwareAppOptions {
   appId?: number
+  profilePlan?: VersionProfilePlan
   version?: string
   publisher?: string
   installArgs?: string
@@ -92,6 +120,9 @@ export async function uploadSoftwareApp(
   formData.append('file', file)
   if (options?.appId != null) {
     formData.append('appId', String(options.appId))
+  }
+  if (options?.profilePlan) {
+    formData.append('profilePlan', JSON.stringify(options.profilePlan))
   }
   if (options?.version?.trim()) {
     formData.append('version', options.version.trim())

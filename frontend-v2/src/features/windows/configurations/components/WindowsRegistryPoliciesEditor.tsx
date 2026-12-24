@@ -8,7 +8,7 @@ import type { WindowsConfigurationPolicy } from '@/features/windows/configuratio
 
 const VALUE_TYPES = ['DWORD', 'String', 'ExpandString', 'MultiString', 'Binary'] as const
 
-export function createEmptyRegistryPolicy(): WindowsConfigurationPolicy {
+function createEmptyRegistryPolicy(): WindowsConfigurationPolicy {
   return {
     policyPath: '',
     valueType: 'DWORD',
@@ -47,7 +47,7 @@ export function WindowsRegistryPoliciesEditor({
 
   return (
     <div className="space-y-4">
-      <p className="text-sm text-muted-foreground">
+      <p className="text-sm wrap-anywhere text-muted-foreground">
         {t('windowsConfigurations.registryPolicies.hint')}
       </p>
 
@@ -69,26 +69,27 @@ export function WindowsRegistryPoliciesEditor({
             {policies.map((policy, index) => (
               <div
                 key={policy.id ?? `policy-${index}`}
-                className="grid gap-3 border border-zinc-700/80 p-4 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_auto]"
+                className="grid grid-cols-1 gap-3 rounded-lg border p-4 lg:grid-cols-[minmax(0,2fr)_minmax(9rem,1fr)_minmax(0,1fr)_auto]"
               >
                 <div className="space-y-1">
-                  <label className="text-xs font-medium text-muted-foreground">
+                  <label htmlFor={`registry-policyPath-${index}`} className="text-xs font-medium text-muted-foreground">
                     {t('windowsConfigurations.registryPolicies.policyPath')}
                   </label>
                   <Input
+                    id={`registry-policyPath-${index}`}
                     value={policy.policyPath}
                     onChange={(event) => updatePolicy(index, { policyPath: event.target.value })}
                     placeholder="HKLM\\Software\\Policies\\Microsoft\\Windows\\Personalization\\NoLockScreen"
                     disabled={disabled}
                     autoComplete="off"
-                    className="border-zinc-700 bg-zinc-800/80 focus-visible:border-zinc-500 focus-visible:ring-0"
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="text-xs font-medium text-muted-foreground">
+                  <label htmlFor={`registry-valueType-${index}`} className="text-xs font-medium text-muted-foreground">
                     {t('windowsConfigurations.registryPolicies.valueType')}
                   </label>
                   <FlatSelect
+                    id={`registry-valueType-${index}`}
                     value={policy.valueType}
                     disabled={disabled}
                     onChange={(valueType) => updatePolicy(index, { valueType })}
@@ -99,16 +100,16 @@ export function WindowsRegistryPoliciesEditor({
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="text-xs font-medium text-muted-foreground">
+                  <label htmlFor={`registry-value-${index}`} className="text-xs font-medium text-muted-foreground">
                     {t('windowsConfigurations.registryPolicies.value')}
                   </label>
                   <Input
+                    id={`registry-value-${index}`}
                     value={policy.value}
                     onChange={(event) => updatePolicy(index, { value: event.target.value })}
                     placeholder="1"
                     disabled={disabled}
                     autoComplete="off"
-                    className="border-zinc-700 bg-zinc-800/80 focus-visible:border-zinc-500 focus-visible:ring-0"
                   />
                 </div>
                 <div className="flex items-end">

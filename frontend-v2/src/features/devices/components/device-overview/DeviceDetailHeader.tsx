@@ -58,7 +58,7 @@ function deviceTitle(device: DeviceView): string {
 function managementBadges(device: DeviceView, isWindows: boolean, t: TFunction) {
   const badges = []
   if (device.kioskMode) {
-    badges.push(<Badge key="kiosk" variant="secondary">Kiosk</Badge>)
+    badges.push(<Badge key="kiosk" variant="secondary">{t('configurations.editor.fields.kioskMode')}</Badge>)
   }
   if (device.mdmMode) {
     badges.push(<Badge key="mdm" variant="secondary">MDM</Badge>)
@@ -67,13 +67,6 @@ function managementBadges(device: DeviceView, isWindows: boolean, t: TFunction) 
     badges.push(
       <Badge key="config" variant="outline" className="max-w-[180px] truncate">
         {device.configurationName}
-      </Badge>,
-    )
-  }
-  if (badges.length === 0) {
-    badges.push(
-      <Badge key="managed" variant="outline">
-        {isWindows ? t('devices.subtitleWindows') : t('devices.subtitle')}
       </Badge>,
     )
   }
@@ -95,14 +88,14 @@ export function DeviceDetailHeader({
   onRefresh,
   onOpenActions,
 }: DeviceDetailHeaderProps) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const permissions = usePermissions()
   const [recoveryOpen, setRecoveryOpen] = useState(false)
   const syncMutation = useDeviceConfigSyncMutation()
   const isWindows = device.platform === 'windows'
   const title = deviceTitle(device)
   const model = device.model ?? device.manufacturer ?? device.info?.model
-  const lastSeen = formatDeviceTimestamp(device.lastUpdate)
+  const lastSeen = formatDeviceTimestamp(device.lastUpdate, i18n.language)
 
   const handleSync = () => {
     syncMutation.mutate(device.number, {
@@ -112,7 +105,7 @@ export function DeviceDetailHeader({
   }
 
   return (
-    <header className="space-y-4 border-b border-border/80 pb-5 dark:border-[#242424]">
+    <header className="space-y-4 border-b border-border/80 pb-5">
       {recoveryOpen && <AgentRecoveryDialog hardwareId={device.number} onClose={() => setRecoveryOpen(false)} />}
       <nav
         aria-label={t('deviceDetail.breadcrumbLabel')}
@@ -127,7 +120,7 @@ export function DeviceDetailHeader({
 
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex min-w-0 items-start gap-3.5">
-          <div className="flex size-11 shrink-0 items-center justify-center rounded-lg border border-border/80 bg-card dark:border-[#242424] dark:bg-[#141414]">
+          <div className="flex size-11 shrink-0 items-center justify-center rounded-lg border border-border/80 bg-card">
             {isWindows ? (
               <WindowsIcon className="size-6 text-foreground" aria-hidden="true" />
             ) : (
@@ -135,7 +128,7 @@ export function DeviceDetailHeader({
             )}
           </div>
 
-          <div className="min-w-0 flex-1 space-y-2">
+          <div className="min-w-0 flex-1 space-y-2 wrap-anywhere">
             <div className="flex flex-wrap items-center gap-2.5">
               <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">{title}</h1>
               <Badge variant={STATUS_BADGE[onlineStatus] ?? 'secondary'}>
@@ -158,7 +151,7 @@ export function DeviceDetailHeader({
                 {t('deviceDetail.metrics.lastOnline')}:{' '}
                 <span className="text-foreground/90">{lastSeen}</span>
               </span>
-              <span className="inline-flex items-center gap-1 font-mono">
+              <span className="inline-flex min-w-0 items-center gap-1 font-mono">
                 {t('devices.columns.number')}:{' '}
                 <span className="text-foreground/90">{device.number}</span>
                 <OverviewCopyButton value={device.number} />
@@ -167,7 +160,7 @@ export function DeviceDetailHeader({
           </div>
         </div>
 
-        <div className="flex shrink-0 items-center gap-2 self-start">
+        <div className="flex shrink-0 flex-wrap items-center gap-2 self-start">
           <Button
             type="button"
             variant="outline"

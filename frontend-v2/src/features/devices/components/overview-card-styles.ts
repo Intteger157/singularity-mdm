@@ -17,7 +17,7 @@ export const METRIC_TILE_FULL_WIDTH_CLASS = 'col-span-full h-full w-full'
 export const OVERVIEW_STATS_GRID_CLASS =
   'grid grid-cols-[repeat(auto-fill,minmax(250px,1fr))] gap-4'
 export const ACTION_CARDS_GRID_CLASS =
-  'grid grid-cols-[repeat(auto-fill,minmax(320px,1fr))] gap-3'
+  'grid grid-cols-[repeat(auto-fill,minmax(min(100%,320px),1fr))] gap-3'
 
 /** Device detail pages use a slightly wider column than standard admin pages. */
 export const DEVICE_DETAIL_PAGE_CONTAINER_CLASS = pageContainerClass('detail')

@@ -13,6 +13,8 @@ import type { AttentionDeviceRow, AttentionSeverity } from '@/features/dashboard
 import type { DeviceOnlineStatusCode } from '@/features/devices/utils/device-online-status'
 import type { Platform } from '@/shared/api/types/platform'
 
+type DashboardSummary = SummaryFetchResult & { limited?: boolean }
+
 const windowsApi = axios.create({
   baseURL: WINDOWS_API_BASE,
   headers: {
@@ -83,27 +85,15 @@ async function fetchUnifiedGoSummary(platform: Platform): Promise<SummaryRespons
   return response.data
 }
 
-async function fetchPlatformFallbackSummary(platform: Platform): Promise<SummaryFetchResult> {
-  const warnings: string[] = []
-
+async function fetchPlatformFallbackSummary(platform: Platform): Promise<DashboardSummary> {
   if (platform === 'android') {
-    try {
-      return { summary: await fetchJavaAndroidSummary(), warnings }
-    } catch {
-      warnings.push('Android fleet metrics are temporarily unavailable.')
-      throw new Error('dashboard summary unavailable')
-    }
+    return { summary: await fetchJavaAndroidSummary(), warnings: [] }
   }
 
-  try {
-    return { summary: await fetchWindowsDeviceSummary(), warnings }
-  } catch {
-    warnings.push('Windows fleet metrics are temporarily unavailable.')
-    throw new Error('dashboard summary unavailable')
-  }
+  return { summary: await fetchWindowsDeviceSummary(), warnings: [], limited: true }
 }
 
-export async function fetchDeviceSummary(platform: Platform): Promise<SummaryFetchResult> {
+export async function fetchDeviceSummary(platform: Platform): Promise<DashboardSummary> {
   if (isMockApiEnabled()) {
     return { summary: await mockFetchDeviceSummary(), warnings: [] }
   }
@@ -193,14 +183,15 @@ export async function fetchDashboardAppVersionMismatches(
 ): Promise<{
   items: AppVersionMismatchRow[]
   devicesAffected: number
+  totalRows: number
   warnings: string[]
 }> {
   if (isMockApiEnabled()) {
-    return { items: [], devicesAffected: 0, warnings: [] }
+    return { items: [], devicesAffected: 0, totalRows: 0, warnings: [] }
   }
 
   if (platform !== 'windows') {
-    return { items: [], devicesAffected: 0, warnings: [] }
+    return { items: [], devicesAffected: 0, totalRows: 0, warnings: [] }
   }
 
   try {
@@ -210,6 +201,7 @@ export async function fetchDashboardAppVersionMismatches(
     )
     return {
       items: response.data.items ?? [],
+      totalRows: response.data.totalRows ?? 0,
       devicesAffected: response.data.devicesAffected ?? 0,
       warnings: response.data.warnings ?? [],
     }
@@ -217,6 +209,7 @@ export async function fetchDashboardAppVersionMismatches(
     return {
       items: [],
       devicesAffected: 0,
+      totalRows: 0,
       warnings: ['Windows application version drift data is temporarily unavailable.'],
     }
   }
@@ -238,7 +231,7 @@ export async function fetchDashboardAttentionDevices(
       params: { limit, platform },
     })
     return {
-      devices: response.data.items.map(mapAttentionDevice),
+      devices: (response.data.items ?? []).map(mapAttentionDevice),
       warnings: response.data.warnings ?? [],
     }
   } catch {

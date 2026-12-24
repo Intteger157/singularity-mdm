@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { ConfigurationApplication } from '@/features/configurations/types/configuration'
 import {
@@ -6,8 +6,14 @@ import {
   filterInstallableConfigApps,
   formatConfigurationAppLabel,
 } from '@/features/configurations/utils/configuration-app-utils'
-import { Input } from '@/components/ui/input'
+import { Combobox } from '@base-ui/react/combobox'
+import { Check, ChevronDown, Search } from 'lucide-react'
+import { selectOptionClass, selectPopupClass, selectTriggerClass } from '@/components/ui/flat-select'
 import { cn } from '@/lib/utils'
+
+function appKey(app: ConfigurationApplication) {
+  return [app.id, app.pkg, app.usedVersionId ?? app.latestVersion, app.version].join('-')
+}
 
 interface ConfigurationAppSearchInputProps {
   apps: ConfigurationApplication[]
@@ -32,15 +38,7 @@ export function ConfigurationAppSearchInput({
   emptyMessageKey,
 }: ConfigurationAppSearchInputProps) {
   const { t } = useTranslation()
-  const containerRef = useRef<HTMLDivElement>(null)
   const [query, setQuery] = useState('')
-  const [open, setOpen] = useState(false)
-
-  useEffect(() => {
-    if (selected) {
-      setQuery(formatConfigurationAppLabel(selected))
-    }
-  }, [selected])
 
   const filteredApps = useMemo(() => {
     if (mode === 'available') {
@@ -72,64 +70,57 @@ export function ConfigurationAppSearchInput({
         ? 'configurations.editor.noAvailableApps'
         : 'configurations.editor.noInstallableApps')
 
-  useEffect(() => {
-    const handlePointerDown = (event: MouseEvent) => {
-      if (!containerRef.current?.contains(event.target as Node)) {
-        setOpen(false)
-        if (selected) {
-          setQuery(formatConfigurationAppLabel(selected))
-        }
-      }
-    }
-
-    document.addEventListener('mousedown', handlePointerDown)
-    return () => document.removeEventListener('mousedown', handlePointerDown)
-  }, [selected])
-
+  const searchLabel = placeholder ?? t('configurations.editor.searchApplication')
   return (
-    <div ref={containerRef} className="relative">
-      <Input
-        id={id}
-        value={query}
-        disabled={disabled}
-        placeholder={placeholder ?? t('configurations.editor.searchApplication')}
-        autoComplete="off"
-        onFocus={() => setOpen(true)}
-        onChange={(event) => {
-          setQuery(event.target.value)
-          setOpen(true)
-        }}
-      />
-
-      {open && !disabled && (
-        <div className="absolute z-50 mt-1 max-h-56 w-full overflow-auto rounded-md border bg-popover shadow-md">
-          {filteredApps.length === 0 ? (
-            <p className="px-3 py-2 text-sm text-muted-foreground">{t(emptyMessage)}</p>
-          ) : (
-            filteredApps.map((app) => (
-              <button
-                key={app.usedVersionId ?? app.latestVersion ?? `${app.id}-${app.pkg}`}
-                type="button"
-                className={cn(
-                  'flex w-full flex-col items-start px-3 py-2 text-left text-sm hover:bg-muted',
-                  selected?.usedVersionId === app.usedVersionId && 'bg-muted'
-                )}
-                onMouseDown={(event) => event.preventDefault()}
-                onClick={() => {
-                  onSelect(app)
-                  setQuery(formatConfigurationAppLabel(app))
-                  setOpen(false)
-                }}
-              >
-                <span className="font-medium">{formatConfigurationAppLabel(app)}</span>
-                {app.pkg && (
-                  <span className="font-mono text-xs text-muted-foreground">{app.pkg}</span>
-                )}
-              </button>
-            ))
-          )}
-        </div>
-      )}
-    </div>
+    <Combobox.Root
+      autoHighlight
+      items={filteredApps}
+      filter={null}
+      inputValue={query}
+      onInputValueChange={setQuery}
+      onOpenChange={(open) => {
+        if (!open) setQuery('')
+      }}
+      value={selected ?? null}
+      itemToStringLabel={formatConfigurationAppLabel}
+      isItemEqualToValue={(a, b) => appKey(a) === appKey(b)}
+      onValueChange={(app) => {
+        if (app) onSelect(app)
+      }}
+      disabled={disabled}
+    >
+      <Combobox.Trigger id={id} className={selectTriggerClass}>
+        <span className={cn('truncate', !selected && 'text-muted-foreground')}>
+          {selected ? formatConfigurationAppLabel(selected) : searchLabel}
+        </span>
+        <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
+      </Combobox.Trigger>
+      <Combobox.Portal>
+        <Combobox.Positioner sideOffset={4} className="z-50">
+          <Combobox.Popup className={cn(selectPopupClass, 'flex flex-col overflow-hidden')}>
+            <div className="flex shrink-0 items-center gap-2 border-b px-2">
+              <Search className="size-4 shrink-0 text-muted-foreground" />
+              <Combobox.Input aria-label={searchLabel} placeholder={searchLabel} className="h-9 min-w-0 flex-1 outline-none" />
+            </div>
+            <Combobox.Empty className="p-3 text-center text-muted-foreground empty:hidden">
+              {t(query.trim() ? 'common.list.noMatches' : emptyMessage)}
+            </Combobox.Empty>
+            <Combobox.List className="min-h-0 overflow-y-auto overscroll-contain">
+              {(app: ConfigurationApplication) => (
+                <Combobox.Item key={appKey(app)} value={app} className={selectOptionClass}>
+                  <span className="min-w-0">
+                    <span className="block font-medium">{formatConfigurationAppLabel(app)}</span>
+                    {app.pkg && <span className="block font-mono text-xs text-muted-foreground">{app.pkg}</span>}
+                  </span>
+                  <Combobox.ItemIndicator className="absolute right-2">
+                    <Check className="size-4" />
+                  </Combobox.ItemIndicator>
+                </Combobox.Item>
+              )}
+            </Combobox.List>
+          </Combobox.Popup>
+        </Combobox.Positioner>
+      </Combobox.Portal>
+    </Combobox.Root>
   )
 }

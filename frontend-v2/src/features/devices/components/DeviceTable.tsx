@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
-import { Pencil, QrCode, RefreshCw, Trash2 } from 'lucide-react'
+import { Battery, Files, Package, Pencil, QrCode, RefreshCw, ShieldCheck, Trash2 } from 'lucide-react'
 import {
   getConfigurationName,
   getConfigurationQrCodeKey,
@@ -31,13 +31,7 @@ import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import type { DeviceListView, DeviceView } from '@/shared/api/types/device'
 import type { Platform } from '@/shared/api/types/platform'
-import {
-  DATA_TABLE_CLASS,
-  DATA_TABLE_COL_COMPACT,
-  DATA_TABLE_COL_FLEX,
-  DATA_TABLE_COL_MEDIUM,
-  DATA_TABLE_WRAPPER_CLASS,
-} from '@/shared/layout/page-layout'
+import { formatDeviceListTime } from '@/features/devices/utils/device-detail-formatters'
 import { cn } from '@/lib/utils'
 
 const STATUS_COLORS: Record<string, string> = {
@@ -66,13 +60,6 @@ function formatBitLockerStatus(status: DeviceView['bitlockerStatus'], t: (key: s
     default:
       return t('deviceDetail.encryptionUnknown')
   }
-}
-
-function formatTimestamp(ms?: number): string {
-  if (!ms) {
-    return '—'
-  }
-  return new Date(ms).toLocaleString()
 }
 
 interface DeviceTableProps {
@@ -110,7 +97,7 @@ export function DeviceTable({
 
   if (isLoading && devices.length === 0) {
     return (
-      <div className="rounded-lg border bg-card p-8 text-center text-sm text-muted-foreground">
+      <div className="px-4 py-8 text-center wrap-anywhere text-sm text-muted-foreground">
         {t('devices.loading')}
       </div>
     )
@@ -119,7 +106,7 @@ export function DeviceTable({
   if (!isLoading && devices.length === 0) {
     const trimmedQuery = searchQuery?.trim()
     return (
-      <div className="rounded-lg border bg-card p-8 text-center text-sm text-muted-foreground">
+      <div className="px-4 py-8 text-center wrap-anywhere text-sm text-muted-foreground">
         {trimmedQuery
           ? t('devices.emptySearch', { query: trimmedQuery })
           : t('devices.empty')}
@@ -129,31 +116,20 @@ export function DeviceTable({
 
   if (platform === 'windows') {
     return (
-      <div className={DATA_TABLE_WRAPPER_CLASS}>
-        <table className={cn(DATA_TABLE_CLASS, 'table-fixed text-sm')}>
-          <colgroup>
-            <col className="w-10" />
-            <col className="w-[9.5rem]" />
-            <col className="w-[11rem]" />
-            <col className="w-[9rem]" />
-            <col className="w-[7.5rem]" />
-            <col className="w-[7.5rem]" />
-            <col className="w-[10rem]" />
-            <col className="w-[9rem]" />
-            {showWindowsActions ? <col className="w-16" /> : null}
-          </colgroup>
+      <div className="editor-table device-list">
+        <table className="text-left text-sm">
           <thead className="border-b bg-muted/40 text-xs text-muted-foreground">
             <tr>
-              <th className="px-3 py-2 font-medium">{t('devices.columns.status')}</th>
-              <th className="px-3 py-2 font-medium">{t('devices.columns.hostname')}</th>
-              <th className="px-3 py-2 font-medium">{t('devices.columns.description')}</th>
-              <th className="px-3 py-2 font-medium">{t('devices.columns.configuration')}</th>
-              <th className="px-3 py-2 font-medium">{t('devices.columns.os')}</th>
-              <th className="px-3 py-2 font-medium">{t('devices.columns.bitlocker')}</th>
-              <th className="px-3 py-2 font-medium">{t('devices.columns.currentUser')}</th>
-              <th className="px-3 py-2 font-medium">{t('devices.columns.lastUpdate')}</th>
+              <th className="px-2 py-3 font-medium">{t('devices.columns.status')}</th>
+              <th className="px-2 py-3 font-medium">{t('devices.columns.hostname')}</th>
+              <th className="px-2 py-3 font-medium">{t('devices.columns.description')}</th>
+              <th className="px-2 py-3 font-medium">{t('devices.columns.configuration')}</th>
+              <th className="px-2 py-3 font-medium">{t('devices.columns.os')}</th>
+              <th className="px-2 py-3 font-medium">{t('devices.columns.bitlocker')}</th>
+              <th className="px-2 py-3 font-medium">{t('devices.columns.currentUser')}</th>
+              <th className="px-2 py-3 font-medium">{t('devices.columns.lastUpdate')}</th>
               {showWindowsActions && (
-                <th className="px-3 py-2 text-right font-medium">{t('devices.columns.actions')}</th>
+                <th className="px-2 py-3 text-right font-medium">{t('devices.columns.actions')}</th>
               )}
             </tr>
           </thead>
@@ -176,41 +152,53 @@ export function DeviceTable({
   }
 
   return (
-    <div className={DATA_TABLE_WRAPPER_CLASS}>
-      <table className={cn(DATA_TABLE_CLASS, 'text-base')}>
-        <thead className="border-b bg-muted/40 text-sm text-muted-foreground">
+    <div className="editor-table device-list">
+      <table className="text-left text-sm">
+        <thead className="border-b bg-muted/40 text-xs text-muted-foreground">
           <tr>
-            <th className={cn('px-3 py-3.5 font-medium', DATA_TABLE_COL_COMPACT)}>{t('devices.columns.status')}</th>
+            <th className="px-2 py-3 font-medium">{t('devices.columns.status')}</th>
             {!hiddenAndroidColumns.includes('date') && (
-              <th className={cn('px-3 py-3.5 font-medium', DATA_TABLE_COL_MEDIUM)}>{t('devices.columns.date')}</th>
+              <th className="px-2 py-3 font-medium">{t('devices.columns.date')}</th>
             )}
-            <th className={cn('px-3 py-3.5 font-medium', DATA_TABLE_COL_MEDIUM)}>{t('devices.columns.number')}</th>
+            <th className="px-2 py-3 font-medium">{t('devices.columns.number')}</th>
             {!hiddenAndroidColumns.includes('model') && (
-              <th className={cn('px-3 py-3.5 font-medium', DATA_TABLE_COL_FLEX)}>{t('devices.columns.model')}</th>
+              <th className="px-2 py-3 font-medium">{t('devices.columns.model')}</th>
             )}
             {!hiddenAndroidColumns.includes('permissions') && (
-              <th className={cn('px-3 py-3.5 font-medium', DATA_TABLE_COL_COMPACT)}>{t('devices.columns.permissions')}</th>
+              <th className="w-px text-center font-medium" title={t('devices.columns.permissions')}>
+                <ShieldCheck aria-hidden className="mx-auto size-4 @6xl:hidden" />
+                <span className="@max-6xl:sr-only">{t('devices.columns.permissions')}</span>
+              </th>
             )}
             {!hiddenAndroidColumns.includes('installations') && (
-              <th className={cn('px-3 py-3.5 font-medium', DATA_TABLE_COL_COMPACT)}>{t('devices.columns.installations')}</th>
+              <th className="w-px text-center font-medium" title={t('devices.columns.installations')}>
+                <Package aria-hidden className="mx-auto size-4 @6xl:hidden" />
+                <span className="@max-6xl:sr-only">{t('devices.columns.installations')}</span>
+              </th>
             )}
             {!hiddenAndroidColumns.includes('files') && (
-              <th className={cn('px-3 py-3.5 font-medium', DATA_TABLE_COL_COMPACT)}>{t('devices.columns.files')}</th>
+              <th className="w-px text-center font-medium" title={t('devices.columns.files')}>
+                <Files aria-hidden className="mx-auto size-4 @6xl:hidden" />
+                <span className="@max-6xl:sr-only">{t('devices.columns.files')}</span>
+              </th>
             )}
             {!hiddenAndroidColumns.includes('configuration') && (
-              <th className={cn('px-3 py-3.5 font-medium', DATA_TABLE_COL_FLEX)}>{t('devices.columns.configuration')}</th>
+              <th className="px-2 py-3 font-medium">{t('devices.columns.configuration')}</th>
             )}
             {!hiddenAndroidColumns.includes('battery') && (
-              <th className={cn('px-3 py-3.5 font-medium', DATA_TABLE_COL_COMPACT)}>{t('devices.columns.battery')}</th>
+              <th className="w-px text-center font-medium" title={t('devices.columns.battery')}>
+                <Battery aria-hidden className="mx-auto size-4 @6xl:hidden" />
+                <span className="@max-6xl:sr-only">{t('devices.columns.battery')}</span>
+              </th>
             )}
             {!hiddenAndroidColumns.includes('androidVersion') && (
-              <th className={cn('px-3 py-3.5 font-medium', DATA_TABLE_COL_MEDIUM)}>{t('devices.columns.androidVersion')}</th>
+              <th className="px-2 py-3 font-medium">{t('devices.columns.androidVersion')}</th>
             )}
             {!hiddenAndroidColumns.includes('publicIp') && (
-              <th className={cn('px-3 py-3.5 font-medium', DATA_TABLE_COL_MEDIUM)}>{t('devices.columns.publicIp')}</th>
+              <th className="px-2 py-3 font-medium">{t('devices.columns.publicIp')}</th>
             )}
             {showAndroidActions && (
-              <th className={cn('px-3 py-3.5 font-medium text-right', DATA_TABLE_COL_COMPACT)}>{t('devices.columns.actions')}</th>
+              <th className="px-2 py-3 font-medium text-right">{t('devices.columns.actions')}</th>
             )}
           </tr>
         </thead>
@@ -245,8 +233,8 @@ function StatusDot({
   const statusClass = STATUS_COLORS[statusCode ?? 'grey'] ?? STATUS_COLORS.grey
   return (
     <span className="inline-flex items-center gap-2" title={title}>
-      <span className={cn('size-3 rounded-full', statusClass)} aria-hidden />
-      <span className="sr-only">{title ?? statusCode}</span>
+      <span className={cn('size-2.5 rounded-full', statusClass)} aria-hidden />
+      <span className="sr-only @max-[49rem]:not-sr-only">{title ?? statusCode}</span>
     </span>
   )
 }
@@ -259,11 +247,12 @@ function ComplianceDot({
   title: string
 }) {
   return (
-    <span title={title} aria-label={title}>
+    <span title={title} className="inline-flex items-center gap-2">
       <span
-        className={cn('inline-block size-3 rounded-full', INDICATOR_COLORS[indicator])}
+        className={cn('inline-block size-2.5 rounded-full', INDICATOR_COLORS[indicator])}
         aria-hidden
       />
+      <span className="sr-only @max-[49rem]:not-sr-only">{title}</span>
     </span>
   )
 }
@@ -297,6 +286,24 @@ function WindowsConfigurationCell({ device }: { device: DeviceView }) {
   const { t } = useTranslation()
   const configId = device.configurationId ?? 0
   const configName = device.configurationName?.trim()
+
+  if (device.directProfiles?.length) {
+    return (
+      <div className="flex flex-col items-start gap-1">
+        {device.directProfiles.map((profile) => (
+          <Link
+            key={profile.id}
+            to="/windows/configurations/$profileId"
+            params={{ profileId: String(profile.id) }}
+            className="max-w-full truncate text-primary hover:underline"
+            title={profile.name}
+          >
+            {profile.name}
+          </Link>
+        ))}
+      </div>
+    )
+  }
 
   if (configId <= 0 || !configName) {
     return (
@@ -341,7 +348,8 @@ function DeviceRowActions({
       <Button
         type="button"
         variant="ghost"
-        size="icon-xs"
+        size="icon-sm"
+        aria-label={t('devices.actions.edit')}
         title={t('devices.actions.edit')}
         onClick={() => onEditDevice?.(device)}
       >
@@ -350,7 +358,8 @@ function DeviceRowActions({
       <Button
         type="button"
         variant="ghost"
-        size="icon-xs"
+        size="icon-sm"
+        aria-label={t('devices.actions.qr')}
         title={t('devices.actions.qr')}
         disabled={!qrCodeKey}
         onClick={() => onQrDevice?.(device)}
@@ -363,9 +372,10 @@ function DeviceRowActions({
         <Button
           type="button"
           variant="ghost"
-          size="icon-xs"
+          size="icon-sm"
+          aria-label={t('devices.actions.delete')}
           title={t('devices.actions.delete')}
-          className="text-destructive hover:text-destructive"
+          className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
           onClick={() => onDeleteDevice?.(device)}
         >
           <Trash2 className="size-3.5" />
@@ -397,7 +407,7 @@ function AndroidDeviceRow({
   onDeleteDevice?: (device: DeviceView) => void
   onMenuAction?: (action: DeviceActionsMenuAction, device: DeviceView) => void
 }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const configuration = resolveDeviceConfiguration(configurations, device.configurationId)
   const battery = device.info?.batteryLevel
   const model = device.model ?? device.info?.model
@@ -408,18 +418,18 @@ function AndroidDeviceRow({
 
   return (
     <tr className="border-b last:border-b-0 hover:bg-muted/20">
-      <td className="px-3 py-3.5">
+      <td data-label={t('devices.columns.status')} className="px-2 py-3">
         <StatusDot
           statusCode={onlineStatus}
           title={t(`devices.status.${onlineStatus}`)}
         />
       </td>
       {!hiddenColumns.includes('date') && (
-        <td className="px-3 py-3.5 whitespace-nowrap tabular-nums">
-          {device.lastUpdate ? formatTimestamp(device.lastUpdate) : t('devices.date.unknown')}
+        <td data-label={t('devices.columns.date')} className="text-xs px-2 py-3 tabular-nums">
+          {formatDeviceListTime(device.lastUpdate, i18n.language) ?? t('devices.date.unknown')}
         </td>
       )}
-      <td className="px-3 py-3.5 font-medium whitespace-nowrap">
+      <td data-label={t('devices.columns.number')} className="device-name px-2 py-3 font-medium">
         <Link
           to="/devices/$deviceNumber"
           params={{ deviceNumber: device.number }}
@@ -430,10 +440,10 @@ function AndroidDeviceRow({
         </Link>
       </td>
       {!hiddenColumns.includes('model') && (
-        <td className="px-3 py-3.5">{model ?? t('devices.model.unknown')}</td>
+        <td data-label={t('devices.columns.model')} className="px-2 py-3">{model ?? t('devices.model.unknown')}</td>
       )}
       {!hiddenColumns.includes('permissions') && (
-        <td className="px-3 py-3.5">
+        <td data-label={t('devices.columns.permissions')} className="@min-[49rem]:text-center px-2 py-3">
           <ComplianceDot
             indicator={permissionIndicator}
             title={t(`devices.compliance.${permissionIndicator}`)}
@@ -441,7 +451,7 @@ function AndroidDeviceRow({
         </td>
       )}
       {!hiddenColumns.includes('installations') && (
-        <td className="px-3 py-3.5">
+        <td data-label={t('devices.columns.installations')} className="@min-[49rem]:text-center px-2 py-3">
           <ComplianceDot
             indicator={installIndicator}
             title={t(`devices.compliance.${installIndicator}`)}
@@ -449,7 +459,7 @@ function AndroidDeviceRow({
         </td>
       )}
       {!hiddenColumns.includes('files') && (
-        <td className="px-3 py-3.5">
+        <td data-label={t('devices.columns.files')} className="@min-[49rem]:text-center px-2 py-3">
           <ComplianceDot
             indicator={filesIndicator}
             title={t(`devices.compliance.${filesIndicator}`)}
@@ -457,16 +467,16 @@ function AndroidDeviceRow({
         </td>
       )}
       {!hiddenColumns.includes('configuration') && (
-        <td className="px-3 py-3.5">
+        <td data-label={t('devices.columns.configuration')} className="px-2 py-3">
           <ConfigurationCell device={device} configurations={configurations} />
         </td>
       )}
       {!hiddenColumns.includes('battery') && (
-        <td className="px-3 py-3.5 tabular-nums">
+        <td data-label={t('devices.columns.battery')} className="@min-[49rem]:text-center px-2 py-3 tabular-nums">
           {battery != null ? (
             <span
               className={cn(
-                'font-medium',
+                'font-medium whitespace-nowrap',
                 battery <= 20 && 'text-red-600',
                 battery > 20 && battery <= 50 && 'text-amber-600',
               )}
@@ -479,13 +489,13 @@ function AndroidDeviceRow({
         </td>
       )}
       {!hiddenColumns.includes('androidVersion') && (
-        <td className="px-3 py-3.5 tabular-nums">{device.androidVersion ?? device.info?.androidVersion ?? '—'}</td>
+        <td data-label={t('devices.columns.androidVersion')} className="px-2 py-3 tabular-nums">{device.androidVersion ?? device.info?.androidVersion ?? '—'}</td>
       )}
       {!hiddenColumns.includes('publicIp') && (
-        <td className="px-3 py-3.5 font-mono text-sm whitespace-nowrap">{device.publicIp ?? '—'}</td>
+        <td data-label={t('devices.columns.publicIp')} className="px-2 py-3 font-mono text-xs @min-[49rem]:min-w-24">{device.publicIp ?? '—'}</td>
       )}
       {showActions && (
-        <td className="px-3 py-3.5">
+        <td data-label={t('devices.columns.actions')} className="device-actions px-2 py-3">
           <DeviceRowActions
             device={device}
             configurations={configurations}
@@ -515,7 +525,7 @@ function WindowsDeviceRow({
   onSyncStart: (device: DeviceView) => void
   onSyncFail: (deviceId: number, message: string) => void
 }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const onlineStatus = resolveDeviceOnlineStatusCode(device, now)
 
   return (
@@ -525,7 +535,7 @@ function WindowsDeviceRow({
         device.windowsAgentStatus === 'uninstalled' && 'bg-orange-500/10',
       )}
     >
-      <td className="px-3 py-2">
+      <td data-label={t('devices.columns.status')} className="px-2 py-3">
         <StatusDot
           statusCode={onlineStatus}
           title={
@@ -535,13 +545,13 @@ function WindowsDeviceRow({
           }
         />
       </td>
-      <td className="px-3 py-2 font-mono text-xs font-medium">
-        <div className="flex min-w-0 items-center gap-1.5">
+      <td data-label={t('devices.columns.hostname')} className="device-name px-2 py-3 font-medium">
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
           <Link
             to="/devices/$deviceNumber"
             params={{ deviceNumber: device.number }}
             search={{ platform: 'windows' }}
-            className="truncate text-primary hover:underline"
+            className="text-primary hover:underline"
             title={device.hostname ?? device.number}
           >
             {device.hostname ?? device.number}
@@ -553,28 +563,30 @@ function WindowsDeviceRow({
           )}
         </div>
       </td>
-      <td className="px-3 py-2 text-muted-foreground">
-        <span className="block truncate" title={device.description || undefined}>
+      <td data-label={t('devices.columns.description')} className="px-2 py-3 text-muted-foreground">
+        <span className="block" title={device.description || undefined}>
           {device.description || '—'}
         </span>
       </td>
-      <td className="px-3 py-2">
-        <div className="truncate">
+      <td data-label={t('devices.columns.configuration')} className="px-2 py-3">
+        <div className="min-w-0">
           <WindowsConfigurationCell device={device} />
         </div>
       </td>
-      <td className="px-3 py-2 text-xs whitespace-nowrap">{formatWindowsOsLabel(device.windowsBuild)}</td>
-      <td className="px-3 py-2 text-xs whitespace-nowrap">
+      <td data-label={t('devices.columns.os')} className="px-2 py-3 text-xs">{formatWindowsOsLabel(device.windowsBuild)}</td>
+      <td data-label={t('devices.columns.bitlocker')} className="px-2 py-3 text-xs">
         {formatBitLockerStatus(device.bitlockerStatus, t)}
       </td>
-      <td className="px-3 py-2 font-mono text-xs">
-        <span className="block truncate" title={device.currentUser?.trim() || undefined}>
+      <td data-label={t('devices.columns.currentUser')} className="px-2 py-3 font-mono text-xs">
+        <span className="block" title={device.currentUser?.trim() || undefined}>
           {device.currentUser?.trim() || '—'}
         </span>
       </td>
-      <td className="px-3 py-2 text-xs whitespace-nowrap tabular-nums">{formatTimestamp(device.lastUpdate)}</td>
+      <td data-label={t('devices.columns.lastUpdate')} className="px-2 py-3 text-xs tabular-nums">
+        {formatDeviceListTime(device.lastUpdate, i18n.language) ?? t('devices.date.unknown')}
+      </td>
       {showActions && (
-        <td className="px-3 py-2">
+        <td data-label={t('devices.columns.actions')} className="device-actions px-2 py-3">
           <WindowsDeviceRowActions
             device={device}
             onDeleteDevice={onDeleteDevice}
@@ -617,7 +629,8 @@ function WindowsDeviceRowActions({
       <Button
         type="button"
         variant="ghost"
-        size="icon-xs"
+        size="icon-sm"
+        aria-label={t('devices.actions.sync')}
         title={t('devices.actions.sync')}
         disabled={isUninstalled || syncMutation.isPending}
         onClick={() => void handleSync()}
@@ -628,9 +641,10 @@ function WindowsDeviceRowActions({
         <Button
           type="button"
           variant="ghost"
-          size="icon-xs"
+          size="icon-sm"
+          aria-label={t('devices.actions.delete')}
           title={t('devices.actions.delete')}
-          className="text-destructive hover:text-destructive"
+          className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
           onClick={() => onDeleteDevice(device)}
         >
           <Trash2 className="size-3.5" />

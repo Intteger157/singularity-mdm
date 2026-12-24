@@ -49,8 +49,8 @@ export function WindowsGroupDevicePicker({
   return (
     <div className="space-y-2">
       <Label htmlFor={id}>{label}</Label>
-      <div className="rounded-lg border border-white/10 bg-black/20">
-        <div className="border-b border-white/10 p-2">
+      <div className="rounded-lg border bg-background">
+        <div className="border-b p-2">
           <div className="relative">
             <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
@@ -58,7 +58,7 @@ export function WindowsGroupDevicePicker({
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               placeholder={t('windowsGroups.form.devicesSearchPlaceholder')}
-              className="border-white/10 bg-[#111] pl-8"
+              className="pl-8"
               disabled={isLoading}
             />
           </div>
@@ -82,23 +82,24 @@ export function WindowsGroupDevicePicker({
                   <li key={option.id}>
                     <button
                       type="button"
+                      aria-pressed={checked}
                       onClick={() => toggleDevice(option.id)}
                       className={cn(
                         'flex w-full items-start gap-2 rounded-md px-2 py-1.5 text-left text-sm transition-colors',
-                        'hover:bg-white/5',
-                        checked && 'bg-white/[0.03]',
+                        'hover:bg-muted',
+                        checked && 'bg-accent/70',
                       )}
                     >
                       <span
                         className={cn(
-                          'mt-0.5 flex size-4 shrink-0 items-center justify-center rounded border border-white/20',
-                          checked && 'border-blue-500/60 bg-blue-500/20 text-blue-300',
+                          'mt-0.5 flex size-4 shrink-0 items-center justify-center rounded border border-input',
+                          checked && 'border-primary bg-primary text-primary-foreground',
                         )}
                         aria-hidden
                       >
                         {checked ? <Check className="size-3" /> : null}
                       </span>
-                      <span className="min-w-0 leading-snug text-slate-200">{option.label}</span>
+                      <span className="min-w-0 leading-snug wrap-anywhere">{option.label}</span>
                     </button>
                   </li>
                 )

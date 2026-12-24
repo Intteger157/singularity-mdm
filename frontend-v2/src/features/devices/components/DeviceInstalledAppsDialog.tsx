@@ -23,7 +23,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
+import { ManagementSearch } from '@/shared/components/ManagementSearch'
 
 interface DeviceInstalledAppsDialogProps {
   open: boolean
@@ -138,7 +138,7 @@ export function DeviceInstalledAppsDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex h-[min(90vh,900px)] w-full max-w-5xl flex-col gap-0 overflow-hidden p-0 sm:max-w-5xl">
+      <DialogContent className="flex h-[min(90vh,900px)] w-[calc(100%-2rem)] wrap-anywhere flex-col gap-0 overflow-y-auto sm:overflow-hidden p-0 sm:max-w-5xl">
         <DialogHeader className="shrink-0 space-y-1 border-b px-6 py-4">
           <DialogTitle>{t('devices.actionsMenu.installedApps')}</DialogTitle>
           <DialogDescription>
@@ -168,12 +168,12 @@ export function DeviceInstalledAppsDialog({
           </div>
 
           <div className="flex w-full flex-col gap-2 sm:w-auto sm:min-w-[320px]">
-            <Input
+            <ManagementSearch
               value={filterText}
-              onChange={(e) => setFilterText(e.target.value)}
+              onChange={setFilterText}
               placeholder={t('devices.installedApps.searchPlaceholder')}
             />
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <Button
                 type="button"
                 variant="outline"
@@ -228,7 +228,7 @@ export function DeviceInstalledAppsDialog({
               </p>
             ) : null}
 
-            <div className="min-h-0 flex-1 overflow-auto px-6 py-4">
+            <div className="editor-table min-h-0 flex-1 overflow-auto px-6 py-4">
               {apps.length > 0 ? (
                 <InstalledAppsTable apps={apps} t={t} />
               ) : showPartialLauncherApps ? (
@@ -273,7 +273,7 @@ function InstalledAppsTable({
   emptyMessage?: string
 }) {
   return (
-    <table className="w-full min-w-[760px] text-left text-sm">
+    <table className="w-full text-left text-sm">
       <thead className="sticky top-0 z-10 border-b bg-background">
         <tr className="text-muted-foreground">
           <th className="px-3 py-2 font-medium">{t('devices.installedApps.columns.name')}</th>
@@ -285,10 +285,10 @@ function InstalledAppsTable({
       <tbody>
         {apps.map((app) => (
           <tr key={`${app.pkg}-${app.version ?? ''}`} className="border-b last:border-0">
-            <td className="px-3 py-2">{installedAppDisplayName(app)}</td>
-            <td className="px-3 py-2 font-mono text-xs">{app.pkg ?? '—'}</td>
-            <td className="px-3 py-2">{app.version ?? '—'}</td>
-            <td className="px-3 py-2 text-center text-muted-foreground">{app.system ? '✓' : ''}</td>
+            <td data-label={t('devices.installedApps.columns.name')} className="px-3 py-2">{installedAppDisplayName(app)}</td>
+            <td data-label={t('devices.installedApps.columns.pkg')} className="px-3 py-2 font-mono text-xs">{app.pkg ?? '—'}</td>
+            <td data-label={t('devices.installedApps.columns.version')} className="px-3 py-2">{app.version ?? '—'}</td>
+            <td data-label={t('devices.installedApps.columns.system')} className="px-3 py-2 text-center text-muted-foreground">{app.system ? '✓' : ''}</td>
           </tr>
         ))}
         {apps.length === 0 && emptyMessage ? (

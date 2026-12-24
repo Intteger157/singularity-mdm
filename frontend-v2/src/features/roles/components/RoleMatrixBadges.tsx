@@ -2,15 +2,13 @@ import { useTranslation } from 'react-i18next'
 import type { AccessLevel, PlatformScope } from '@/features/roles/api/role-matrix-api'
 import { cn } from '@/lib/utils'
 
-// Strict flat 2D: square corners, no shadow, colour carried by a hairline border
-// and a low-opacity fill.
 const badgeClassName =
-  'inline-flex items-center border px-2 py-0.5 text-xs font-medium leading-5 rounded-none'
+  'inline-flex items-center border px-2 py-0.5 text-xs font-medium leading-4 rounded-md'
 
 const platformScopeClassName: Record<PlatformScope, string> = {
   global: 'border-violet-500/50 bg-violet-500/10 text-violet-600 dark:text-violet-300',
-  windows: 'border-sky-500/50 bg-sky-500/10 text-sky-600 dark:text-sky-300',
-  android: 'border-emerald-500/50 bg-emerald-500/10 text-emerald-600 dark:text-emerald-300',
+  windows: 'border-sky-500/50 bg-sky-500/10 text-sky-700 dark:text-sky-300',
+  android: 'border-emerald-500/50 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
 }
 
 // Access level rides alongside a coloured platform badge, so it stays neutral and

@@ -19,7 +19,10 @@ export function useDevicesQuery(params: DeviceSearchParams) {
   return useQuery({
     queryKey: deviceQueryKeys.list(params),
     queryFn,
-    placeholderData: (previous) => previous,
+    placeholderData: (previous, previousQuery) => {
+      const last = previousQuery?.queryKey[2] as DeviceSearchParams | undefined
+      return last?.platform === params.platform ? previous : undefined
+    },
     refetchInterval: DEVICES_POLL_INTERVAL_MS,
   })
 }

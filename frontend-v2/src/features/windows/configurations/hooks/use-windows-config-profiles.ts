@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { deviceQueryKeys } from '@/features/devices/hooks/use-devices-query'
 import {
   assignWindowsConfigProfile,
   createWindowsConfigProfile,
@@ -110,6 +111,7 @@ export function useAssignWindowsConfigProfileMutation() {
       assignments: WindowsConfigProfileAssignments
     }) => assignWindowsConfigProfile(profileId, assignments),
     onSuccess: async (_data, variables) => {
+      await queryClient.invalidateQueries({ queryKey: deviceQueryKeys.all })
       await queryClient.invalidateQueries({ queryKey: windowsConfigProfileQueryKeys.all })
       await queryClient.invalidateQueries({
         queryKey: windowsConfigProfileQueryKeys.assignments(variables.profileId),

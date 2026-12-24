@@ -97,7 +97,7 @@ export function DeviceQrDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] overflow-y-auto wrap-anywhere sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{t('devices.qr.title')}</DialogTitle>
           <DialogDescription>

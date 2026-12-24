@@ -1,3 +1,5 @@
+import { PAGE_FLAT_CARD_CLASS } from '@/shared/layout/page-layout'
+import { SecretInput } from '@/shared/components/SecretInput'
 import { useTranslation } from 'react-i18next'
 import type { Configuration } from '@/features/configurations/types/configuration'
 import { BoolField } from '@/shared/components/BoolField'
@@ -42,12 +44,12 @@ export function ConfigurationCommonTab({ draft, onChange }: ConfigurationCommonT
 
   return (
     <div className="space-y-4">
-      <Card>
+      <Card className={PAGE_FLAT_CARD_CLASS}>
         <CardHeader>
           <CardTitle>{t('configurations.editor.commonTitle')}</CardTitle>
           <CardDescription>{t('configurations.editor.commonDescription')}</CardDescription>
         </CardHeader>
-        <CardContent className="space-y-4">
+        <CardContent className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-2">
             <Label htmlFor="config-name">{t('configurations.editor.fields.name')}</Label>
             <Input
@@ -57,19 +59,19 @@ export function ConfigurationCommonTab({ draft, onChange }: ConfigurationCommonT
               autoComplete="off"
             />
           </div>
-          <div className="space-y-2">
+          <div className="space-y-2 sm:col-start-2 sm:row-span-3">
             <Label htmlFor="config-description">{t('configurations.editor.fields.description')}</Label>
             <Textarea
               id="config-description"
               value={draft.description ?? ''}
               onChange={(e) => onChange({ description: e.target.value })}
               rows={3}
-              className="resize-none"
+              className="resize-y sm:min-h-44"
             />
           </div>
           <div className="space-y-2">
             <Label htmlFor="config-password">{t('configurations.editor.fields.password')}</Label>
-            <Input
+            <SecretInput
               id="config-password"
               value={typeof draft.password === 'string' ? draft.password : ''}
               onChange={(e) => onChange({ password: e.target.value })}
@@ -77,17 +79,17 @@ export function ConfigurationCommonTab({ draft, onChange }: ConfigurationCommonT
             />
           </div>
           <div className="space-y-2">
-            <Label>{t('configurations.editor.fields.qrCodeKey')}</Label>
-            <Input value={draft.qrCodeKey ?? '—'} readOnly disabled />
+            <Label htmlFor="config-qr-key">{t('configurations.editor.fields.qrCodeKey')}</Label>
+            <Input id="config-qr-key" value={draft.qrCodeKey ?? '—'} readOnly disabled />
           </div>
         </CardContent>
       </Card>
 
-      <Card>
+      <Card className={PAGE_FLAT_CARD_CLASS}>
         <CardHeader>
           <CardTitle>{t('configurations.editor.commonPolicyTitle')}</CardTitle>
         </CardHeader>
-        <CardContent className="space-y-4">
+        <CardContent className="grid gap-4 sm:grid-cols-2">
           <FormSelect
             id="request-updates"
             label={t('configurations.editor.fields.requestUpdates')}
@@ -146,44 +148,51 @@ export function ConfigurationCommonTab({ draft, onChange }: ConfigurationCommonT
               ]}
             />
           )}
+        </CardContent>
+      </Card>
 
+      <Card className={PAGE_FLAT_CARD_CLASS}>
+        <CardHeader>
+          <CardTitle>{t('configurations.editor.mdmConnectivityTitle')}</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
           <div className="grid gap-4 md:grid-cols-2">
-            <div className="space-y-2">
-              <Label>{t('configurations.editor.fields.gps')}</Label>
+            <fieldset className="min-w-0 space-y-2">
+              <legend className="text-sm font-medium">{t('configurations.editor.fields.gps')}</legend>
               <TriStateRadio
                 name="gps"
                 value={draft.gps}
                 labels={triStateLabels}
                 onChange={(value) => onChange({ gps: value })}
               />
-            </div>
-            <div className="space-y-2">
-              <Label>{t('configurations.editor.fields.bluetooth')}</Label>
+            </fieldset>
+            <fieldset className="min-w-0 space-y-2">
+              <legend className="text-sm font-medium">{t('configurations.editor.fields.bluetooth')}</legend>
               <TriStateRadio
                 name="bluetooth"
                 value={draft.bluetooth}
                 labels={triStateLabels}
                 onChange={(value) => onChange({ bluetooth: value })}
               />
-            </div>
-            <div className="space-y-2">
-              <Label>{t('configurations.editor.fields.wifi')}</Label>
+            </fieldset>
+            <fieldset className="min-w-0 space-y-2">
+              <legend className="text-sm font-medium">{t('configurations.editor.fields.wifi')}</legend>
               <TriStateRadio
                 name="wifi"
                 value={draft.wifi}
                 labels={triStateLabels}
                 onChange={(value) => onChange({ wifi: value })}
               />
-            </div>
-            <div className="space-y-2">
-              <Label>{t('configurations.editor.fields.mobileData')}</Label>
+            </fieldset>
+            <fieldset className="min-w-0 space-y-2">
+              <legend className="text-sm font-medium">{t('configurations.editor.fields.mobileData')}</legend>
               <TriStateRadio
                 name="mobile-data"
                 value={draft.mobileData}
                 labels={triStateLabels}
                 onChange={(value) => onChange({ mobileData: value })}
               />
-            </div>
+            </fieldset>
           </div>
 
           <BoolField
@@ -192,9 +201,16 @@ export function ConfigurationCommonTab({ draft, onChange }: ConfigurationCommonT
             checked={draft.usbStorage === true}
             onCheckedChange={(checked) => onChange({ usbStorage: checked })}
           />
+        </CardContent>
+      </Card>
 
-          <div className="space-y-2">
-            <Label>{t('configurations.editor.fields.brightness')}</Label>
+      <Card className={PAGE_FLAT_CARD_CLASS}>
+        <CardHeader>
+          <CardTitle>{t('configurations.editor.displayTitle')}</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <fieldset className="min-w-0 space-y-2">
+            <legend className="text-sm font-medium">{t('configurations.editor.fields.brightness')}</legend>
             <TriStateRadio
               name="auto-brightness"
               value={draft.autoBrightness}
@@ -205,7 +221,7 @@ export function ConfigurationCommonTab({ draft, onChange }: ConfigurationCommonT
               }}
               onChange={(value) => onChange({ autoBrightness: value })}
             />
-          </div>
+          </fieldset>
 
           {draft.autoBrightness === false && (
             <div className="space-y-2">
@@ -280,7 +296,14 @@ export function ConfigurationCommonTab({ draft, onChange }: ConfigurationCommonT
               </div>
             </div>
           )}
+        </CardContent>
+      </Card>
 
+      <Card className={PAGE_FLAT_CARD_CLASS}>
+        <CardHeader>
+          <CardTitle>{t('configurations.editor.updateTitle')}</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
           <FormSelect
             id="timezone-mode"
             label={t('configurations.editor.fields.timeZoneMode')}
@@ -372,7 +395,14 @@ export function ConfigurationCommonTab({ draft, onChange }: ConfigurationCommonT
               { value: 'WIFI', label: t('configurations.editor.downloadUpdates.wifi') },
             ]}
           />
+        </CardContent>
+      </Card>
 
+      <Card className={PAGE_FLAT_CARD_CLASS}>
+        <CardHeader>
+          <CardTitle>{t('configurations.editor.restrictionsTitle')}</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
           <FormSelect
             id="password-mode"
             label={t('configurations.editor.fields.passwordMode')}

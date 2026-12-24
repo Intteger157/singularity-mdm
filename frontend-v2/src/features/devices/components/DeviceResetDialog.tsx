@@ -128,7 +128,7 @@ export function DeviceResetDialog({
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="flex max-h-[85vh] max-w-2xl flex-col overflow-hidden sm:max-w-2xl">
+        <DialogContent className="max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] overflow-y-auto wrap-anywhere sm:max-w-2xl">
           <DialogHeader className="shrink-0">
             <DialogTitle>{t('devices.reset.title')}</DialogTitle>
             <DialogDescription>

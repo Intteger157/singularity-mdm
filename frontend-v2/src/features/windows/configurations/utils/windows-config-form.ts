@@ -29,6 +29,7 @@ export const configProfileFormSchema = z.object({
   }),
   groupIds: z.array(z.number().int().positive()),
   deviceIds: z.array(z.number().int().positive()),
+  replaceOtherDirectProfiles: z.boolean(),
   appAssignments: z.array(profileAppAssignmentSchema),
 })
 
@@ -88,6 +89,7 @@ export function createEmptyConfigProfileFormValues(): ConfigProfileFormValues {
     payload: { ...DEFAULT_WINDOWS_CONFIG_PROFILE_PAYLOAD },
     groupIds: [],
     deviceIds: [],
+    replaceOtherDirectProfiles: false,
     appAssignments: [],
   }
 }
@@ -115,6 +117,7 @@ export function toConfigProfileFormValues(
     payload: normalizeConfigProfilePayload(profile.payload),
     groupIds: sanitizeAssignmentIds(assignments?.groupIds),
     deviceIds: sanitizeAssignmentIds(assignments?.deviceIds),
+    replaceOtherDirectProfiles: false,
     appAssignments,
   }
 }

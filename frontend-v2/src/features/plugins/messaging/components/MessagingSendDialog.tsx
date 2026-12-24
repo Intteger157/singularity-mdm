@@ -14,6 +14,8 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
+import { RecipientSelect } from '@/features/plugins/RecipientSelect'
 import { Label } from '@/components/ui/label'
 import { FormSelect } from '@/shared/components/FormSelect'
 import { toast } from 'sonner'
@@ -85,7 +87,7 @@ export function MessagingSendDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto wrap-anywhere sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{t('plugins.messaging.sendTitle')}</DialogTitle>
           <DialogDescription>{t('plugins.messaging.sendDescription')}</DialogDescription>
@@ -112,28 +114,30 @@ export function MessagingSendDialog({
           )}
 
           {scope === 'group' && (
-            <FormSelect
+            <RecipientSelect
               id="messaging-group"
               label={t('plugins.messaging.group')}
+              placeholder={t('plugins.messaging.error.emptyGroup')}
               value={groupId}
-              onChange={(v) => setGroupId(Number(v))}
-              options={(groupsQuery.data ?? []).map((g) => ({ value: g.id ?? 0, label: g.name }))}
+              onChange={setGroupId}
+              query={groupsQuery}
             />
           )}
 
           {scope === 'configuration' && (
-            <FormSelect
+            <RecipientSelect
               id="messaging-config"
               label={t('plugins.messaging.configuration')}
+              placeholder={t('plugins.messaging.error.emptyConfiguration')}
               value={configurationId}
-              onChange={(v) => setConfigurationId(Number(v))}
-              options={(configsQuery.data ?? []).map((c) => ({ value: c.id ?? 0, label: c.name }))}
+              onChange={setConfigurationId}
+              query={configsQuery}
             />
           )}
 
           <div className="space-y-2">
             <Label htmlFor="messaging-text">{t('plugins.messaging.columns.message')}</Label>
-            <Input id="messaging-text" value={message} onChange={(e) => setMessage(e.target.value)} />
+            <Textarea className="min-h-24" id="messaging-text" value={message} onChange={(e) => setMessage(e.target.value)} />
           </div>
         </div>
 

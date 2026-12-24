@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { SecretInput } from '@/shared/components/SecretInput'
 import { useTranslation } from 'react-i18next'
 import {
   useDeviceRemoteSettingsQuery,
@@ -13,7 +14,7 @@ import { toast } from 'sonner'
 
 export function RemoteControlSettingsPage() {
   const { t } = useTranslation()
-  const { data, isLoading } = useDeviceRemoteSettingsQuery()
+  const { data, isLoading, error, refetch } = useDeviceRemoteSettingsQuery()
   const updateMutation = useUpdateDeviceRemoteSettingsMutation()
   const [serverUrl, setServerUrl] = useState('')
   const [serverSecret, setServerSecret] = useState('')
@@ -36,6 +37,18 @@ export function RemoteControlSettingsPage() {
     } catch {
       toast.error(t('plugins.deviceremote.settings.error'))
     }
+  }
+
+  if (error) {
+    return (
+      <PageContainer>
+        <PageHeader title={t('nav.remoteControl')} />
+        <div role="alert" className="space-y-3 rounded-xl border bg-card p-6 text-center">
+          <p className="text-sm text-destructive">{t('common.loadError')}</p>
+          <Button type="button" variant="outline" onClick={() => void refetch()}>{t('common.retry')}</Button>
+        </div>
+      </PageContainer>
+    )
   }
 
   if (isLoading) {
@@ -61,9 +74,12 @@ export function RemoteControlSettingsPage() {
           </div>
           <div className="space-y-2">
             <Label htmlFor="remote-server-secret">{t('plugins.deviceremote.settings.serverSecret')}</Label>
-            <Input id="remote-server-secret" value={serverSecret} onChange={(e) => setServerSecret(e.target.value)} autoComplete="off" />
+            <SecretInput
+              id="remote-server-secret" value={serverSecret}
+              autoComplete="off" onChange={(e) => setServerSecret(e.target.value)}
+            />
           </div>
-          <Button type="button" disabled={updateMutation.isPending} onClick={() => void handleSave()}>
+          <Button type="button" disabled={updateMutation.isPending || !serverUrl.trim()} onClick={() => void handleSave()}>
             {t('common.save')}
           </Button>
         </CardContent>

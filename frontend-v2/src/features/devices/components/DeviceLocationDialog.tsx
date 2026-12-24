@@ -49,7 +49,7 @@ export function DeviceLocationDialog({ open, onOpenChange, deviceNumber }: Devic
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[85vh] max-w-3xl overflow-hidden sm:max-w-3xl">
+      <DialogContent className="max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] overflow-y-auto wrap-anywhere sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle>{t('devices.actionsMenu.location')}</DialogTitle>
           <DialogDescription>
@@ -83,9 +83,9 @@ export function DeviceLocationDialog({ open, onOpenChange, deviceNumber }: Devic
             )}
           </div>
 
-          <div className="max-h-[40vh] overflow-auto rounded-md border">
+          <div className="editor-table max-h-[40vh] overflow-auto rounded-md border">
             <table className="w-full text-left text-sm">
-              <thead className="sticky top-0 border-b bg-muted/80 backdrop-blur">
+              <thead className="sticky top-0 border-b bg-muted/40 backdrop-blur">
                 <tr className="text-muted-foreground">
                   <th className="px-3 py-2 font-medium">{t('devices.location.columns.time')}</th>
                   <th className="px-3 py-2 font-medium">{t('devices.location.columns.coordinates')}</th>
@@ -95,11 +95,11 @@ export function DeviceLocationDialog({ open, onOpenChange, deviceNumber }: Devic
               <tbody>
                 {history.map((point, index) => (
                   <tr key={`${point.ts}-${index}`} className="border-b last:border-0">
-                    <td className="px-3 py-2 whitespace-nowrap">{formatTimestamp(point.ts)}</td>
-                    <td className="px-3 py-2 font-mono text-xs">
+                    <td data-label={t('devices.location.columns.time')} className="px-3 py-2 whitespace-nowrap">{formatTimestamp(point.ts)}</td>
+                    <td data-label={t('devices.location.columns.coordinates')} className="px-3 py-2 font-mono text-xs">
                       {formatCoordinates(point.lat, point.lon)}
                     </td>
-                    <td className="px-3 py-2">{point.source ?? '—'}</td>
+                    <td data-label={t('devices.location.columns.source')} className="px-3 py-2">{point.source ?? '—'}</td>
                   </tr>
                 ))}
                 {!locationQuery.isLoading && history.length === 0 && (

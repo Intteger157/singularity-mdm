@@ -1,113 +1,125 @@
+import { useState } from 'react'
 import { Link } from '@tanstack/react-router'
-import { ArrowRight } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import type { AppVersionMismatchRow } from '@/features/dashboard/api/summary-api'
-import { dashboardEnterClass, dashboardSectionClass } from '@/features/dashboard/lib/dashboard-styles'
 import { Badge } from '@/components/ui/badge'
-import { cn } from '@/lib/utils'
+import { DashboardAlerts } from '@/features/dashboard/components/DashboardAlerts'
+import type { AppVersionMismatchRow } from '@/features/dashboard/api/summary-api'
+import type { useDashboardAppVersionMismatchesQuery } from '@/features/dashboard/hooks/use-device-summary-query'
+import { dashboardHeadingClass, dashboardPanelClass, dashboardTitleClass } from '@/features/dashboard/lib/dashboard-styles'
+import { ListPagination } from '@/shared/components/ListPagination'
+import { ManagementSearch } from '@/shared/components/ManagementSearch'
+import { usePaginatedList } from '@/shared/hooks/use-paginated-list'
 
-interface DashboardAppVersionMismatchesProps {
-  items: AppVersionMismatchRow[]
-  devicesAffected: number
-  isLoading: boolean
+function matchesVersion(row: AppVersionMismatchRow, query: string) {
+  return [row.deviceDisplayName, row.deviceHardwareId, row.profileName, row.appName, row.installedVersion, row.expectedVersion]
+    .some((value) => value?.toLowerCase().includes(query))
 }
 
-function directionBadgeClass(direction: AppVersionMismatchRow['direction']): string {
-  if (direction === 'lower') {
-    return 'bg-amber-500/15 text-amber-400 ring-amber-500/25'
-  }
-  return 'bg-sky-500/15 text-sky-400 ring-sky-500/25'
+interface MismatchProps {
+  query: ReturnType<typeof useDashboardAppVersionMismatchesQuery>
 }
 
-export function DashboardAppVersionMismatches({
-  items,
-  devicesAffected,
-  isLoading,
-}: DashboardAppVersionMismatchesProps) {
+export function DashboardAppVersionMismatches({ query }: MismatchProps) {
   const { t } = useTranslation()
+  const [search, setSearch] = useState('')
+  const { items = [], devicesAffected = 0, totalRows = 0 } = query.data ?? {}
+  const warning = query.isError || Boolean(query.data?.warnings.length)
+  const page = usePaginatedList(items, search, matchesVersion, 5)
+  const labels = {
+    device: t('dashboard.appVersionDrift.columnDevice'),
+    app: t('dashboard.appVersionDrift.columnApp'),
+    expected: t('dashboard.appVersionDrift.columnExpected'),
+    installed: t('dashboard.appVersionDrift.columnInstalled'),
+    drift: t('dashboard.appVersionDrift.columnDrift'),
+  }
 
   return (
-    <section className={cn(dashboardSectionClass('p-0'), dashboardEnterClass(6))}>
-      <div className="border-b border-border/80 px-6 py-5 dark:border-[#242424]">
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <h2 className="text-lg font-semibold tracking-tight">
-              {t('dashboard.appVersionDrift.title')}
-            </h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {t('dashboard.appVersionDrift.description')}
+    <section className={dashboardPanelClass}>
+      <div className={dashboardHeadingClass}>
+        <div>
+          <h2 className={dashboardTitleClass}>{t('dashboard.appVersionDrift.title')}</h2>
+          {devicesAffected > 0 && (
+            <p className="mt-1 text-xs text-muted-foreground">
+              {t('dashboard.appVersionDrift.devicesAffected', { count: devicesAffected })}
+              {totalRows > items.length && ' ' + t('dashboard.appVersionDrift.limited', { count: items.length, total: totalRows })}
             </p>
-            {devicesAffected > 0 ? (
-              <p className="mt-2 text-xs text-muted-foreground">
-                {t('dashboard.appVersionDrift.devicesAffected', { count: devicesAffected })}
-              </p>
-            ) : null}
-          </div>
-          <Link
-            to="/windows/applications"
-            className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
-          >
-            {t('dashboard.appVersionDrift.viewApplications')}
-            <ArrowRight className="size-3.5" />
-          </Link>
+          )}
         </div>
+        {items.length > 0 && (
+          <ManagementSearch
+            value={search} onChange={setSearch} className="sm:max-w-xs"
+            placeholder={t('dashboard.appVersionDrift.search')}
+          />
+        )}
       </div>
-
-      {isLoading ? (
-        <div className="px-6 py-8 text-sm text-muted-foreground">{t('dashboard.loading')}</div>
-      ) : items.length === 0 ? (
-        <div className="px-6 py-8">
-          <p className="text-sm font-medium text-foreground">{t('dashboard.appVersionDrift.emptyTitle')}</p>
-          <p className="mt-1 text-sm text-muted-foreground">{t('dashboard.appVersionDrift.emptyDescription')}</p>
-        </div>
-      ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[640px] text-left text-sm">
-            <thead>
-              <tr className="border-b border-border/80 text-xs uppercase tracking-wide text-muted-foreground dark:border-[#242424]">
-                <th className="px-6 py-3 font-medium">{t('dashboard.appVersionDrift.columnDevice')}</th>
-                <th className="px-4 py-3 font-medium">{t('dashboard.appVersionDrift.columnApp')}</th>
-                <th className="px-4 py-3 font-medium">{t('dashboard.appVersionDrift.columnExpected')}</th>
-                <th className="px-4 py-3 font-medium">{t('dashboard.appVersionDrift.columnInstalled')}</th>
-                <th className="px-4 py-3 font-medium">{t('dashboard.appVersionDrift.columnDrift')}</th>
+      {warning && (
+        <DashboardAlerts
+          message={t('dashboard.appVersionDrift.incomplete')}
+          busy={query.isFetching} onRetry={() => void query.refetch()}
+        />
+      )}
+      {query.isLoading ? (
+        <p role="status" className="border-t p-5 text-muted-foreground">{t('dashboard.loading')}</p>
+      ) : page.totalItems > 0 ? (
+        <div className="editor-table border-t">
+          <table className="text-left text-sm">
+            <thead className="border-b bg-muted/40 text-muted-foreground">
+              <tr>
+                {Object.values(labels).map((label) => (
+                  <th scope="col" key={label} className="py-3 font-medium">{label}</th>
+                ))}
               </tr>
             </thead>
-            <tbody>
-              {items.map((row) => (
+            <tbody className="divide-y">
+              {page.pageItems.map((row) => (
                 <tr
-                  key={`${row.deviceHardwareId}-${row.appId}-${row.expectedVersion}`}
-                  className="border-b border-border/50 last:border-0 dark:border-[#242424]/80"
+                  key={`${row.deviceHardwareId}-${row.appId}-${row.expectedVersion}-${row.profileName}`}
+                  className="hover:bg-muted/30"
                 >
-                  <td className="px-6 py-3">
+                  <td data-label={labels.device} className="py-3">
                     <Link
                       to="/devices/$deviceNumber"
                       params={{ deviceNumber: row.deviceHardwareId }}
                       search={{ platform: 'windows' }}
-                      className="font-medium text-foreground hover:underline"
+                      className="font-medium hover:underline"
                     >
-                      {row.deviceDisplayName}
+                      {row.deviceDisplayName || row.deviceHardwareId}
                     </Link>
-                    {row.profileName ? (
-                      <p className="mt-0.5 text-xs text-muted-foreground">{row.profileName}</p>
-                    ) : null}
+                    {row.profileName && <p className="text-xs text-muted-foreground">{row.profileName}</p>}
                   </td>
-                  <td className="px-4 py-3 text-foreground">{row.appName}</td>
-                  <td className="px-4 py-3 tabular-nums text-muted-foreground">{row.expectedVersion}</td>
-                  <td className="px-4 py-3 tabular-nums text-foreground">
+                  <td data-label={labels.app}>{row.appName}</td>
+                  <td data-label={labels.expected} className="text-muted-foreground tabular-nums">{row.expectedVersion}</td>
+                  <td data-label={labels.installed} className="tabular-nums">
                     {row.installedVersion || t('dashboard.appVersionDrift.notInstalled')}
                   </td>
-                  <td className="px-4 py-3">
-                    <Badge variant="outline" className={cn('ring-1 ring-inset', directionBadgeClass(row.direction))}>
-                      {row.direction === 'lower'
-                        ? t('dashboard.appVersionDrift.driftLower')
-                        : t('dashboard.appVersionDrift.driftHigher')}
+                  <td data-label={labels.drift}>
+                    <Badge
+                      variant="outline"
+                      className={row.direction === 'lower'
+                        ? 'border-amber-500/40 text-amber-800 dark:text-amber-400'
+                        : 'border-sky-500/40 text-sky-800 dark:text-sky-400'}
+                    >
+                      {t(row.direction === 'lower' ? 'dashboard.appVersionDrift.driftLower' : 'dashboard.appVersionDrift.driftHigher')}
                     </Badge>
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
+          {page.totalPages > 1 && (
+            <div className="border-t p-3 [&_div]:flex-wrap">
+              <ListPagination
+                pageNum={page.pageNum} totalPages={page.totalPages}
+                totalItems={page.totalItems} from={page.from} to={page.to}
+                onPageChange={page.setPageNum}
+              />
+            </div>
+          )}
         </div>
+      ) : (items.length > 0 || !warning) && (
+        <p role="status" className="border-t p-6 text-center text-muted-foreground">
+          {t(items.length ? 'common.list.noMatches' : 'dashboard.appVersionDrift.emptyTitle')}
+        </p>
       )}
     </section>
   )

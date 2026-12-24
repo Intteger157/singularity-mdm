@@ -8,6 +8,7 @@ import {
   fetchConfigurationOptions,
   fetchGroupOptions,
 } from '@/features/devices/api/devices-api'
+import { getDeviceGroupOptions } from '@/features/devices/utils/device-group-options'
 import { useUpsertDeviceMutation } from '@/features/devices/hooks/use-device-mutations'
 import { ConfirmDeleteDialog } from '@/shared/components/ConfirmDeleteDialog'
 import { Button } from '@/components/ui/button'
@@ -28,22 +29,25 @@ import {
   FormMessage,
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
-import { NativeSelect } from '@/components/ui/native-select'
+import { FlatSelect } from '@/components/ui/flat-select'
+import { ManagementSearch } from '@/shared/components/ManagementSearch'
 import { Textarea } from '@/components/ui/textarea'
 import type { DeviceUpsertPayload, DeviceView, SelectOption } from '@/shared/api/types/device'
+import { ApiError } from '@/shared/api/types/api-response'
 import { toast } from 'sonner'
 
-const deviceFormSchema = z.object({
+const deviceFormSchema = (required: string, invalidNumber: string) => z.object({
   number: z
     .string()
-    .min(1, 'required')
-    .regex(/^[^/?&]+$/, 'invalidNumber'),
+    .trim()
+    .min(1, required)
+    .regex(/^[^/?&]+$/, invalidNumber),
   description: z.string().optional(),
-  configurationId: z.number().int().positive('required'),
+  configurationId: z.number().int().positive(required),
   groupIds: z.array(z.number()),
 })
 
-type DeviceFormValues = z.infer<typeof deviceFormSchema>
+type DeviceFormValues = z.infer<ReturnType<typeof deviceFormSchema>>
 
 interface DeviceFormDialogProps {
   open: boolean
@@ -82,6 +86,7 @@ export function DeviceFormDialog({
   const { t } = useTranslation()
   const isEdit = device != null
   const upsertMutation = useUpsertDeviceMutation()
+  const saving = upsertMutation.isPending
   const [migrationConfirmOpen, setMigrationConfirmOpen] = useState(false)
   const [pendingValues, setPendingValues] = useState<DeviceFormValues | null>(null)
 
@@ -89,21 +94,25 @@ export function DeviceFormDialog({
   const isEnrolled = (device?.lastUpdate ?? 0) > 0
 
   const configurationsQuery = useQuery({
-    queryKey: ['configurations', 'list'],
+    queryKey: ['configurations', 'device-options'],
     queryFn: fetchConfigurationOptions,
     enabled: open,
   })
 
   const groupsQuery = useQuery({
-    queryKey: ['groups', 'list'],
+    queryKey: ['groups', 'device-options'],
     queryFn: fetchGroupOptions,
     enabled: open && groupOptionsProp == null,
   })
 
-  const groupOptions = groupOptionsProp ?? groupsQuery.data ?? []
+  const [groupSearch, setGroupSearch] = useState('')
+  const groupOptions = getDeviceGroupOptions(groupOptionsProp ?? groupsQuery.data, device?.groups)
+  const visibleGroups = groupOptions.filter((option) =>
+    option.label.toLowerCase().includes(groupSearch.trim().toLowerCase()),
+  )
 
   const form = useForm<DeviceFormValues>({
-    resolver: zodResolver(deviceFormSchema),
+    resolver: zodResolver(deviceFormSchema(t('devices.form.required'), t('devices.form.invalidNumber'))),
     defaultValues: {
       number: '',
       description: '',
@@ -119,6 +128,7 @@ export function DeviceFormDialog({
       return
     }
 
+    setGroupSearch('')
     if (device) {
       form.reset({
         number: device.number,
@@ -127,61 +137,79 @@ export function DeviceFormDialog({
         groupIds: device.groups?.map((g) => g.id) ?? [],
       })
     } else {
-      const defaultConfigId = Number(configurationsQuery.data?.[0]?.value ?? 0)
       form.reset({
         number: '',
         description: '',
-        configurationId: defaultConfigId,
+        configurationId: 0,
         groupIds: [],
       })
     }
+  }, [open, device, form])
+
+  useEffect(() => {
+    const first = configurationsQuery.data?.[0]
+    if (open && !device && first && !form.getValues('configurationId')) {
+      form.setValue('configurationId', Number(first.value))
+    }
   }, [open, device, form, configurationsQuery.data])
 
+  const configurations = configurationsQuery.data ?? []
+  const groupsError = groupOptionsProp == null && groupsQuery.isError
+  const optionsLoading = configurationsQuery.isLoading || (groupOptionsProp == null && groupsQuery.isLoading)
+  let optionsError: string | null = null
+  if (configurationsQuery.isError) optionsError = 'devices.form.configurationError'
+  else if (groupsError) optionsError = 'devices.form.groupsError'
+  else if (!optionsLoading && !configurations.length) optionsError = 'devices.form.noConfigurations'
+  const ready = !optionsLoading && !optionsError
+
+  const duplicateNumber = form.formState.errors.number?.type === 'duplicate'
+  useEffect(() => {
+    if (duplicateNumber && !saving && !migrationConfirmOpen) form.setFocus('number')
+  }, [duplicateNumber, saving, migrationConfirmOpen, form])
+
   const saveDevice = async (values: DeviceFormValues, migrationOldNumber?: string) => {
-    await upsertMutation.mutateAsync(
-      buildUpsertPayload(device, values, groupOptions, migrationOldNumber),
-    )
-    toast.success(isEdit ? t('devices.form.updated') : t('devices.form.created'))
-    onOpenChange(false)
+    try {
+      await upsertMutation.mutateAsync(
+        buildUpsertPayload(device, values, groupOptions, migrationOldNumber),
+      )
+      toast.success(isEdit ? t('devices.form.updated') : t('devices.form.created'))
+      onOpenChange(false)
+    } catch (error) {
+      const key = error instanceof ApiError ? error.messageKey : undefined
+      if (key === 'error.duplicate.device') {
+        setMigrationConfirmOpen(false)
+        setPendingValues(null)
+        form.setError('number', { type: 'duplicate', message: t('devices.form.duplicateNumber') })
+      } else {
+        toast.error(t(key === 'error.device.limit' ? 'devices.form.limitReached' : 'devices.form.error'))
+      }
+    }
   }
 
   const onSubmit = async (values: DeviceFormValues) => {
-    try {
-      const numberChanged = device != null && values.number.trim() !== device.number
-      if (numberChanged && isEnrolled) {
-        setPendingValues(values)
-        setMigrationConfirmOpen(true)
-        return
-      }
-
-      await saveDevice(values)
-    } catch {
-      toast.error(t('devices.form.error'))
-    }
-  }
-
-  const onConfirmMigration = async () => {
-    if (!pendingValues || !device) {
+    if (!ready || saving) return
+    if (!configurations.some((option) => Number(option.value) === values.configurationId)) {
+      form.setError('configurationId', { type: 'required', message: t('devices.form.selectConfiguration') })
       return
     }
 
-    try {
-      await saveDevice(pendingValues, device.number)
-      setMigrationConfirmOpen(false)
-      setPendingValues(null)
-    } catch {
-      toast.error(t('devices.form.error'))
+    if (device && isEnrolled && values.number !== device.number) {
+      setPendingValues(values)
+      setMigrationConfirmOpen(true)
+      return
     }
-  }
 
-  const configurations = configurationsQuery.data ?? []
-  const optionsLoading = configurationsQuery.isLoading || groupsQuery.isLoading
+    await saveDevice(values)
+  }
 
   return (
     <>
-      <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
+      <Dialog open={open} onOpenChange={(next) => { if (!saving) onOpenChange(next) }}>
+        <DialogContent
+          showCloseButton={!saving}
+          className="max-h-[calc(100dvh-2rem)] gap-0 overflow-hidden p-0 wrap-anywhere sm:max-w-xl"
+        >
+          <DialogHeader className="shrink-0 px-4 pt-4 pr-10 sm:px-6 sm:pt-6 sm:pr-10">
             <DialogTitle>
               {isEdit ? t('devices.form.editTitle') : t('devices.form.addTitle')}
             </DialogTitle>
@@ -191,77 +219,83 @@ export function DeviceFormDialog({
           </DialogHeader>
 
           <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-              <FormField
-                control={form.control}
-                name="number"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t('devices.form.number')}</FormLabel>
-                    <FormControl>
-                      <Input
-                        {...field}
-                        autoComplete="off"
-                        disabled={isMigrationInProgress}
-                        title={
-                          isMigrationInProgress ? t('devices.form.numberLocked') : undefined
-                        }
-                      />
-                    </FormControl>
-                    {isMigrationInProgress && (
-                      <p className="text-xs text-muted-foreground">{t('devices.form.numberLocked')}</p>
-                    )}
-                    <FormMessage>
-                      {form.formState.errors.number?.message === 'invalidNumber'
-                        ? t('devices.form.invalidNumber')
-                        : form.formState.errors.number?.message === 'required'
-                          ? t('devices.form.required')
-                          : null}
-                    </FormMessage>
-                  </FormItem>
-                )}
-              />
+            <form
+              id="device-form"
+              onSubmit={form.handleSubmit(onSubmit)}
+              className="min-h-0 space-y-4 overflow-y-auto p-4 sm:px-6"
+            >
+              {optionsError && (
+                <div role="alert" className="flex flex-wrap items-center justify-between gap-2 text-sm text-destructive">
+                  {t(optionsError)}
+                  <Button type="button" variant="outline" onClick={() => {
+                    void configurationsQuery.refetch()
+                    if (groupOptionsProp == null) void groupsQuery.refetch()
+                  }}>
+                    {t('common.retry')}
+                  </Button>
+                </div>
+              )}
+              <div className="grid gap-4 sm:grid-cols-2">
+                <FormField
+                  control={form.control}
+                  name="number"
+                  render={({ field, fieldState }) => (
+                    <FormItem>
+                      <FormLabel htmlFor="device-number">{t('devices.form.number')}</FormLabel>
+                      <FormControl>
+                        <Input
+                          id="device-number"
+                          {...field}
+                          autoComplete="off"
+                          aria-required="true"
+                          aria-invalid={fieldState.invalid}
+                          aria-describedby={fieldState.error ? 'device-number-error' : undefined}
+                          disabled={isMigrationInProgress || saving}
+                          title={
+                            isMigrationInProgress ? t('devices.form.numberLocked') : undefined
+                          }
+                        />
+                      </FormControl>
+                      {isMigrationInProgress && (
+                        <p className="text-xs text-muted-foreground">{t('devices.form.numberLocked')}</p>
+                      )}
+                      <FormMessage id="device-number-error" role="alert" />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="configurationId"
+                  render={({ field, fieldState }) => (
+                    <FormItem>
+                      <FormLabel htmlFor="device-configuration">{t('devices.form.configuration')}</FormLabel>
+                      <FormControl>
+                        <FlatSelect
+                          id="device-configuration"
+                          value={String(field.value)}
+                          disabled={configurationsQuery.isError || !configurations.length || saving}
+                          aria-describedby={fieldState.error ? 'device-configuration-error' : undefined}
+                          onChange={(value) => field.onChange(Number(value))}
+                          options={configurations}
+                          placeholder={t(configurationsQuery.isLoading ? 'devices.form.loadingOptions' : 'devices.form.selectConfiguration')}
+                        />
+                      </FormControl>
+                      <FormMessage id="device-configuration-error" role="alert" />
+                    </FormItem>
+                  )}
+                />
+              </div>
 
               <FormField
                 control={form.control}
                 name="description"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>{t('devices.form.description')}</FormLabel>
+                    <FormLabel htmlFor="device-description">{t('devices.form.description')}</FormLabel>
                     <FormControl>
-                      <Textarea {...field} rows={3} className="resize-none" />
+                      <Textarea disabled={saving} id="device-description" {...field} rows={3} className="resize-none" />
                     </FormControl>
-                  </FormItem>
-                )}
-              />
-
-              <FormField
-                control={form.control}
-                name="configurationId"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t('devices.form.configuration')}</FormLabel>
-                    <FormControl>
-                      <NativeSelect
-                        value={field.value ? String(field.value) : ''}
-                        disabled={optionsLoading || configurations.length === 0}
-                        onChange={(e) => field.onChange(Number(e.target.value))}
-                      >
-                        <option value="" disabled>
-                          {optionsLoading
-                            ? t('devices.form.loadingOptions')
-                            : t('devices.form.selectConfiguration')}
-                        </option>
-                        {configurations.map((c) => (
-                          <option key={c.value} value={c.value}>
-                            {c.label}
-                          </option>
-                        ))}
-                      </NativeSelect>
-                    </FormControl>
-                    <FormMessage>
-                      {form.formState.errors.configurationId ? t('devices.form.required') : null}
-                    </FormMessage>
                   </FormItem>
                 )}
               />
@@ -271,24 +305,37 @@ export function DeviceFormDialog({
                 name="groupIds"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>{t('devices.form.groups')}</FormLabel>
-                    <FormControl>
-                      <div className="max-h-32 space-y-2 overflow-y-auto rounded-lg border border-input p-3">
-                        {groupOptions.length === 0 && (
-                          <p className="text-sm text-muted-foreground">{t('devices.form.noGroups')}</p>
+                    <fieldset disabled={saving} className="min-w-0 space-y-2">
+                      <legend className="text-sm font-medium">
+                        {t('devices.form.groups')} <span className="text-muted-foreground">({field.value.length})</span>
+                      </legend>
+                      {groupOptions.length > 6 && (
+                        <ManagementSearch
+                          value={groupSearch} onChange={setGroupSearch}
+                          placeholder={t('groups.searchPlaceholder')}
+                        />
+                      )}
+                      <div className="max-h-40 divide-y overflow-y-auto rounded-lg border border-input empty:hidden">
+                        {!groupsError && visibleGroups.length === 0 && (
+                          <p className="p-3 text-center text-sm text-muted-foreground">
+                            {groupsQuery.isLoading
+                              ? t('common.loading')
+                              : t(groupSearch.trim() ? 'common.list.noMatches' : 'devices.form.noGroups')}
+                          </p>
                         )}
-                        {groupOptions.map((group) => {
+                        {visibleGroups.map((group) => {
                           const groupId = Number(group.value)
                           const checked = field.value.includes(groupId)
                           return (
                             <label
                               key={group.value}
-                              className="flex cursor-pointer items-center gap-2 text-sm"
+                              className="flex cursor-pointer items-center gap-2 px-3 py-2 text-sm hover:bg-muted/40"
                             >
                               <input
                                 type="checkbox"
+                                className="size-4 shrink-0 accent-primary"
                                 checked={checked}
-                                disabled={optionsLoading}
+                                disabled={groupsQuery.isLoading || groupsError}
                                 onChange={(e) => {
                                   if (e.target.checked) {
                                     field.onChange([...field.value, groupId])
@@ -302,20 +349,19 @@ export function DeviceFormDialog({
                           )
                         })}
                       </div>
-                    </FormControl>
+                    </fieldset>
                   </FormItem>
                 )}
               />
-
-              <DialogFooter>
-                <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-                  {t('devices.form.cancel')}
-                </Button>
-                <Button type="submit" disabled={upsertMutation.isPending}>
-                  {upsertMutation.isPending ? t('devices.form.saving') : t('devices.form.save')}
-                </Button>
-              </DialogFooter>
             </form>
+            <DialogFooter className="mt-0 flex-row justify-end p-4 sm:px-6 sm:pb-6">
+              <Button type="button" variant="outline" disabled={saving} onClick={() => onOpenChange(false)}>
+                {t('devices.form.cancel')}
+              </Button>
+              <Button type="submit" form="device-form" disabled={!ready || saving}>
+                {saving ? t('devices.form.saving') : t(isEdit ? 'devices.form.save' : 'common.add')}
+              </Button>
+            </DialogFooter>
           </Form>
         </DialogContent>
       </Dialog>
@@ -323,6 +369,7 @@ export function DeviceFormDialog({
       <ConfirmDeleteDialog
         open={migrationConfirmOpen}
         onOpenChange={(nextOpen) => {
+          if (saving) return
           setMigrationConfirmOpen(nextOpen)
           if (!nextOpen) {
             setPendingValues(null)
@@ -333,8 +380,10 @@ export function DeviceFormDialog({
         confirmLabel={t('devices.form.migrationConfirm')}
         pendingLabel={t('devices.form.saving')}
         confirmVariant="default"
-        isPending={upsertMutation.isPending}
-        onConfirm={() => void onConfirmMigration()}
+        isPending={saving}
+        onConfirm={() => {
+          if (pendingValues && device && !saving) void saveDevice(pendingValues, device.number)
+        }}
       />
     </>
   )

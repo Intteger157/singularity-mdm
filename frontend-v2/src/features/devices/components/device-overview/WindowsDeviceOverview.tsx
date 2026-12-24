@@ -27,7 +27,7 @@ interface WindowsDeviceOverviewProps {
 }
 
 export function WindowsDeviceOverview({ device }: WindowsDeviceOverviewProps) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const enrollTime = resolveEnrollTime(device)
 
   return (
@@ -74,7 +74,7 @@ export function WindowsDeviceOverview({ device }: WindowsDeviceOverviewProps) {
           />
           <OverviewFieldRow
             label={t('deviceDetail.metrics.lastOnline')}
-            value={formatDeviceTimestamp(device.lastUpdate)}
+            value={formatDeviceTimestamp(device.lastUpdate, i18n.language)}
           />
           <OverviewFieldRow
             label={t('deviceDetail.metrics.currentUser')}
@@ -85,7 +85,7 @@ export function WindowsDeviceOverview({ device }: WindowsDeviceOverviewProps) {
           <OverviewFieldRow
             label={t('deviceDetail.metrics.enrolled')}
             value={
-              enrollTime != null ? formatDeviceTimestamp(enrollTime) : t('devices.date.unknown')
+              enrollTime != null ? formatDeviceTimestamp(enrollTime, i18n.language) : t('devices.date.unknown')
             }
           />
         </OverviewSection>
@@ -108,7 +108,7 @@ export function WindowsDeviceOverview({ device }: WindowsDeviceOverviewProps) {
       <OverviewSection title={t('deviceDetail.sections.securityManagement')}>
         <AntivirusOverviewStatus device={device} />
         <BitLockerOverviewStatus device={device} t={t} />
-        <div className="mt-4 border-t border-border/50 pt-4 dark:border-[#242424]/80">
+        <div className="mt-4 border-t border-border/50 pt-4">
           <WindowsManagementSection hardwareId={device.number} />
         </div>
       </OverviewSection>

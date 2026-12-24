@@ -17,6 +17,7 @@ import {
   FormMessage,
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 
 interface WindowsDeviceRestrictionsEditorProps {
@@ -53,11 +54,11 @@ export function WindowsDeviceRestrictionsEditor({
       </p>
 
       {DEVICE_RESTRICTIONS_GROUPS.map((group) => (
-        <section key={group.id} className="border border-zinc-700/80">
-          <div className="border-b border-zinc-700/80 bg-zinc-800/40 px-4 py-2.5">
-            <h3 className="text-sm font-medium text-zinc-100">{t(group.titleKey)}</h3>
+        <section key={group.id} className="overflow-hidden rounded-lg border">
+          <div className="border-b bg-muted/50 px-4 py-2.5">
+            <h3 className="text-sm font-medium text-foreground">{t(group.titleKey)}</h3>
           </div>
-          <div className="space-y-0 divide-y divide-zinc-700/60">
+          <div className="divide-y">
             {group.id === 'securityDefender' ? (
               <>
                 <FormField
@@ -69,6 +70,7 @@ export function WindowsDeviceRestrictionsEditor({
                         <BoolField
                           id="windows-config-defender"
                           label={t('windowsConfigurations.form.defenderEnabled')}
+                          disabled={disabled}
                           checked={field.value}
                           onCheckedChange={field.onChange}
                         />
@@ -86,6 +88,7 @@ export function WindowsDeviceRestrictionsEditor({
                           id="windows-config-require-bitlocker"
                           label={t('windowsConfigurations.form.requireBitLocker')}
                           hint={t('windowsConfigurations.form.requireBitLockerHint')}
+                          disabled={disabled}
                           checked={field.value}
                           onCheckedChange={field.onChange}
                         />
@@ -98,8 +101,9 @@ export function WindowsDeviceRestrictionsEditor({
 
             {group.id === 'hardwareUsb' ? (
               <div className="space-y-2 px-4 py-3">
-                <FormLabel>{t('windowsConfigurations.deviceRestrictions.usbMode')}</FormLabel>
+                <Label htmlFor="windows-usb-mode">{t('windowsConfigurations.deviceRestrictions.usbMode')}</Label>
                 <FlatSelect
+                  id="windows-usb-mode"
                   className="max-w-md"
                   value={usbMode}
                   disabled={disabled}
@@ -135,12 +139,13 @@ export function WindowsDeviceRestrictionsEditor({
                 name="payload.screenLockTimeout"
                 render={({ field }) => (
                   <FormItem className="space-y-2 px-4 py-3">
-                    <FormLabel>{t('windowsConfigurations.form.screenLockTimeout')}</FormLabel>
+                    <FormLabel htmlFor="screen-lock-timeout">{t('windowsConfigurations.form.screenLockTimeout')}</FormLabel>
                     <FormControl>
                       <Input
+                        id="screen-lock-timeout"
                         type="number"
                         min={0}
-                        className="max-w-xs border-zinc-700 bg-zinc-800/80 focus-visible:border-zinc-500 focus-visible:ring-0"
+                        className="max-w-xs"
                         value={field.value}
                         disabled={disabled}
                         onChange={(event) => {
@@ -170,7 +175,7 @@ export function WindowsDeviceRestrictionsEditor({
               return (
                 <div key={presetId} className="flex items-start justify-between gap-4 px-4 py-3">
                   <div className="min-w-0 space-y-1">
-                    <label htmlFor={switchId} className="text-sm font-medium text-zinc-100">
+                    <label htmlFor={switchId} className="text-sm font-medium text-foreground">
                       {t(preset.labelKey)}
                     </label>
                     <p className="text-xs text-muted-foreground">{t(preset.descriptionKey)}</p>

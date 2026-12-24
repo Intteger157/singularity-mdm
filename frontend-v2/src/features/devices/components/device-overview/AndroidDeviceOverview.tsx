@@ -23,7 +23,7 @@ interface AndroidDeviceOverviewProps {
 }
 
 export function AndroidDeviceOverview({ device }: AndroidDeviceOverviewProps) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const androidVersion = device.androidVersion ?? device.info?.androidVersion
   const launcherVersion = resolveLauncherVersion(device)
   const enrollTime = resolveEnrollTime(device)
@@ -63,7 +63,7 @@ export function AndroidDeviceOverview({ device }: AndroidDeviceOverviewProps) {
         <OverviewSection title={t('deviceDetail.sections.systemHealth')}>
           <OverviewFieldRow
             label={t('deviceDetail.metrics.lastOnline')}
-            value={formatDeviceTimestamp(device.lastUpdate)}
+            value={formatDeviceTimestamp(device.lastUpdate, i18n.language)}
           />
           <OverviewFieldRow
             label={t('devices.columns.androidVersion')}
@@ -85,7 +85,7 @@ export function AndroidDeviceOverview({ device }: AndroidDeviceOverviewProps) {
           <OverviewFieldRow
             label={t('deviceDetail.metrics.enrolled')}
             value={
-              enrollTime != null ? formatDeviceEnrollTime(enrollTime) : t('devices.date.unknown')
+              enrollTime != null ? formatDeviceEnrollTime(enrollTime, i18n.language) : t('devices.date.unknown')
             }
           />
           {device.info?.defaultLauncher != null ? (
@@ -125,7 +125,7 @@ export function AndroidDeviceOverview({ device }: AndroidDeviceOverviewProps) {
               : undefined
           }
         />
-        <div className="mt-4 border-t border-border/50 pt-4 dark:border-[#242424]/80">
+        <div className="mt-4 border-t border-border/50 pt-4">
           <p className="mb-3 text-xs font-medium uppercase tracking-wide text-muted-foreground">
             {t('deviceDetail.sections.management')}
           </p>

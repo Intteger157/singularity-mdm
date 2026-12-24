@@ -23,7 +23,8 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { NativeSelect } from '@/components/ui/native-select'
+import { appActionOptions, appIconOptions } from '@/features/applications/app-options'
+import { FlatSelect } from '@/components/ui/flat-select'
 import { toast } from 'sonner'
 
 interface ApplicationConfigurationsDialogProps {
@@ -35,35 +36,6 @@ interface ApplicationConfigurationsDialogProps {
 type ConfigurationRow = ApplicationConfigurationLink & { selected?: boolean }
 
 const BULK_ACTION_NONE = -1
-
-function getActionOptions(application: Application, t: (key: string) => string) {
-  const installAvailable = isInstallOptionAvailable(application)
-  const removeAvailable = isRemoveOptionAvailable(application)
-
-  const options = [
-    {
-      value: 1,
-      label: installAvailable
-        ? t('configurations.editor.actionInstall')
-        : t('configurations.editor.actionAllow'),
-    },
-    {
-      value: 0,
-      label: installAvailable
-        ? t('configurations.editor.actionNotInstall')
-        : t('configurations.editor.actionProhibit'),
-    },
-  ]
-
-  if (removeAvailable) {
-    options.push({
-      value: 2,
-      label: t('configurations.editor.actionRemove'),
-    })
-  }
-
-  return options
-}
 
 function defaultShowIcon(application: Application | null, link: ApplicationConfigurationLink): boolean {
   if (link.showIcon != null) {
@@ -87,7 +59,6 @@ export function ApplicationConfigurationsDialog({
   const updateMutation = useUpdateApplicationConfigurationsMutation()
   const [links, setLinks] = useState<ConfigurationRow[]>([])
   const [bulkAction, setBulkAction] = useState(BULK_ACTION_NONE)
-  const [selectAll, setSelectAll] = useState(false)
   const [detailsTarget, setDetailsTarget] = useState<ConfigurationRow | null>(null)
 
   useEffect(() => {
@@ -100,12 +71,11 @@ export function ApplicationConfigurationsDialog({
         }))
       )
       setBulkAction(BULK_ACTION_NONE)
-      setSelectAll(false)
     }
   }, [data, application])
 
   const actionOptions = useMemo(
-    () => (application ? getActionOptions(application, t) : []),
+    () => (application ? appActionOptions(isInstallOptionAvailable(application), isRemoveOptionAvailable(application), t) : []),
     [application, t]
   )
 
@@ -153,7 +123,7 @@ export function ApplicationConfigurationsDialog({
   }
 
   const handleSelectAllChange = (checked: boolean) => {
-    setSelectAll(checked)
+    setBulkAction(BULK_ACTION_NONE)
     setLinks((prev) => prev.map((item) => ({ ...item, selected: checked })))
   }
 
@@ -214,7 +184,7 @@ export function ApplicationConfigurationsDialog({
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-3xl">
+        <DialogContent className="max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] overflow-y-auto wrap-anywhere sm:max-w-4xl">
           <DialogHeader>
             <DialogTitle>{t('applications.configurations.title')}</DialogTitle>
             <DialogDescription>{t('applications.configurations.description')}</DialogDescription>
@@ -251,25 +221,22 @@ export function ApplicationConfigurationsDialog({
                   <label className="flex items-center gap-2 text-sm">
                     <input
                       type="checkbox"
-                      checked={selectAll}
+                      checked={selectedCount > 0 && selectedCount === links.length}
                       onChange={(e) => handleSelectAllChange(e.target.checked)}
                     />
                     {t('applications.configurations.selectAll')}
                   </label>
-                  <NativeSelect
-                    className="h-9 min-w-[180px] px-3"
-                    value={bulkAction}
-                    onChange={(e) => handleBulkActionChange(Number(e.target.value))}
-                  >
-                    <option value={BULK_ACTION_NONE}>
-                      {t('applications.configurations.bulkAction')}
-                    </option>
-                    {actionOptions.map((option) => (
-                      <option key={option.value} value={option.value}>
-                        {option.label}
-                      </option>
-                    ))}
-                  </NativeSelect>
+                  <FlatSelect
+                    aria-label={t('applications.configurations.bulkAction')}
+                    className="sm:w-60"
+                    disabled={selectedCount === 0}
+                    value={String(bulkAction)}
+                    options={[
+                      { value: String(BULK_ACTION_NONE), label: t('applications.configurations.bulkAction') },
+                      ...actionOptions,
+                    ]}
+                    onChange={(value) => handleBulkActionChange(Number(value))}
+                  />
                   {canInstallAndUpgrade && (
                     <p className="basis-full text-xs text-muted-foreground">
                       {t('applications.configurations.installAndUpgradeHint')}
@@ -277,11 +244,14 @@ export function ApplicationConfigurationsDialog({
                   )}
                 </div>
 
-                <div className="max-h-[min(24rem,55vh)] overflow-auto rounded-lg border">
-                  <table className="w-full min-w-[640px] text-left text-sm">
+                <div className="editor-table max-h-[min(24rem,55vh)] overflow-auto rounded-lg border">
+                  <table className="text-left text-sm">
                     <thead className="sticky top-0 border-b bg-muted/40 text-muted-foreground">
                       <tr>
                         <th className="w-10 px-3 py-3" />
+                        <th className="px-4 py-3 font-medium">
+                          {t('applications.configurations.configuration')}
+                        </th>
                         <th className="px-4 py-3 font-medium">
                           {t('configurations.editor.actionColumn')}
                         </th>
@@ -292,9 +262,6 @@ export function ApplicationConfigurationsDialog({
                           {t('configurations.editor.orderColumn')}
                         </th>
                         <th className="px-4 py-3 font-medium w-16" />
-                        <th className="px-4 py-3 font-medium">
-                          {t('applications.configurations.configuration')}
-                        </th>
                       </tr>
                     </thead>
                     <tbody>
@@ -304,13 +271,13 @@ export function ApplicationConfigurationsDialog({
 
                         return (
                           <tr key={link.configurationId} className="border-b last:border-b-0">
-                            <td className="px-3 py-3 align-top">
+                            <td data-label={t('common.select')} className="px-3 py-3 align-top">
                               <input
                                 type="checkbox"
                                 checked={link.selected === true}
                                 aria-label={link.configurationName ?? String(link.configurationId)}
                                 onChange={(e) => {
-                                  setSelectAll(false)
+                                  setBulkAction(BULK_ACTION_NONE)
                                   const selected = e.target.checked
                                   setLinks((prev) => prev.map((item) =>
                                     item.configurationId === link.configurationId
@@ -320,23 +287,16 @@ export function ApplicationConfigurationsDialog({
                                 }}
                               />
                             </td>
-                            <td className="px-4 py-3 align-top">
-                              <NativeSelect
-                                className="h-9 min-w-[140px]"
-                                value={link.action ?? 0}
-                                onChange={(e) =>
-                                  handleActionChange(
-                                    link.configurationId,
-                                    Number(e.target.value)
-                                  )
-                                }
-                              >
-                                {actionOptions.map((option) => (
-                                  <option key={option.value} value={option.value}>
-                                    {option.label}
-                                  </option>
-                                ))}
-                              </NativeSelect>
+                            <td data-label={t('applications.configurations.configuration')} className="px-4 py-3 align-top font-medium">
+                              {link.configurationName ?? link.configurationId}
+                            </td>
+                            <td data-label={t('configurations.editor.actionColumn')} className="px-4 py-3 align-top">
+                              <FlatSelect
+                                aria-label={t('configurations.editor.actionColumn') + ' — ' + (link.configurationName ?? link.configurationId)}
+                                value={String(link.action ?? 0)}
+                                options={actionOptions}
+                                onChange={(value) => handleActionChange(link.configurationId, Number(value))}
+                              />
                               {link.outdated && installActive && (
                                 <p className="mt-1 text-xs text-amber-700 dark:text-amber-300">
                                   {t('applications.configurations.outdatedVersion', {
@@ -346,27 +306,22 @@ export function ApplicationConfigurationsDialog({
                                 </p>
                               )}
                             </td>
-                            <td className="px-4 py-3 align-top">
+                            <td data-label={t('configurations.editor.iconColumn')} className="px-4 py-3 align-top">
                               {installActive ? (
-                                <NativeSelect
-                                  className="h-9 min-w-[100px]"
+                                <FlatSelect
+                                  aria-label={t('configurations.editor.iconColumn') + ' — ' + (link.configurationName ?? link.configurationId)}
                                   value={link.showIcon ? '1' : '0'}
-                                  onChange={(e) =>
-                                    updateLink(link.configurationId, {
-                                      showIcon: e.target.value === '1',
-                                    })
-                                  }
-                                >
-                                  <option value="1">{t('configurations.editor.showIconOption')}</option>
-                                  <option value="0">{t('configurations.editor.hideIconOption')}</option>
-                                </NativeSelect>
+                                  options={appIconOptions(t)}
+                                  onChange={(value) => updateLink(link.configurationId, { showIcon: value === '1' })}
+                                />
                               ) : (
                                 <span className="text-muted-foreground">—</span>
                               )}
                             </td>
-                            <td className="px-4 py-3 align-top">
+                            <td data-label={t('configurations.editor.orderColumn')} className="px-4 py-3 align-top">
                               {showIconActive ? (
                                 <Input
+                                  aria-label={t('configurations.editor.orderColumn') + ' — ' + (link.configurationName ?? link.configurationId)}
                                   className="w-20"
                                   type="number"
                                   value={link.screenOrder ?? ''}
@@ -383,7 +338,7 @@ export function ApplicationConfigurationsDialog({
                                 <span className="text-muted-foreground">—</span>
                               )}
                             </td>
-                            <td className="px-4 py-3 align-top">
+                            <td data-label={t('common.actions')} className="px-4 py-3 align-top">
                               {showIconActive ? (
                                 <Button
                                   type="button"
@@ -397,9 +352,6 @@ export function ApplicationConfigurationsDialog({
                               ) : (
                                 <span className="text-muted-foreground">—</span>
                               )}
-                            </td>
-                            <td className="px-4 py-3 align-top">
-                              {link.configurationName ?? link.configurationId}
                             </td>
                           </tr>
                         )

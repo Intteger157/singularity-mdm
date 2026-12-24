@@ -14,6 +14,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { FlatSelect } from '@/components/ui/flat-select'
 import { Label } from '@/components/ui/label'
 import { toast } from 'sonner'
 import type { DeviceAppStatusItem } from '@/features/windows/applications/types/software-app'
@@ -48,6 +49,10 @@ export function DeployApplicationDialog({
   const catalogApps = softwareAppsQuery.data ?? []
   const selectedApp = catalogApps.find((app) => String(app.id) === selectedAppId)
 
+  const canDeploy = selectedApp && !softwareAppsQuery.isError && !assignMutation.isPending &&
+    (!selectedVersionId || selectedVersionId === 'latest' ||
+      selectedApp.versions.some((version) => String(version.id) === selectedVersionId))
+
   const handleOpenChange = (nextOpen: boolean) => {
     if (!nextOpen) {
       setSelectedAppId('')
@@ -58,7 +63,7 @@ export function DeployApplicationDialog({
 
   const handleDeploy = async () => {
     const appId = Number.parseInt(selectedAppId, 10)
-    if (!Number.isFinite(appId) || appId <= 0) {
+    if (!canDeploy || !Number.isFinite(appId) || appId <= 0) {
       return
     }
 
@@ -82,7 +87,7 @@ export function DeployApplicationDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] overflow-y-auto wrap-anywhere sm:max-w-md">
         <DialogHeader>
           <DialogTitle>{t('deviceDetail.actions.install')}</DialogTitle>
           <DialogDescription>{t('deviceDetail.actions.installDescription')}</DialogDescription>
@@ -91,56 +96,49 @@ export function DeployApplicationDialog({
         <div className="space-y-4">
           <div className="space-y-2">
             <Label htmlFor="deploy-app-select">{t('deviceDetail.appDeployments.deployAppLabel')}</Label>
-            <select
+            <FlatSelect
               id="deploy-app-select"
-              className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
               value={selectedAppId}
-              disabled={softwareAppsQuery.isLoading || assignMutation.isPending}
-              onChange={(event) => {
-                setSelectedAppId(event.target.value)
+              placeholder={t(softwareAppsQuery.isLoading ? 'common.loading' : 'deviceDetail.appDeployments.deployAppPlaceholder')}
+              disabled={!catalogApps.length || softwareAppsQuery.isError || assignMutation.isPending}
+              onChange={(value) => {
+                setSelectedAppId(value)
                 setSelectedVersionId('latest')
               }}
-            >
-              <option value="">{t('deviceDetail.appDeployments.deployAppPlaceholder')}</option>
-              {catalogApps.map((app) => {
+              options={catalogApps.map((app) => {
                 const status = statusByAppId.get(app.id)
-                const label = status ? `${app.name} — ${status}` : app.name
-                return (
-                  <option key={app.id} value={String(app.id)}>
-                    {label}
-                  </option>
-                )
+                return { value: String(app.id), label: status ? app.name + ' — ' + status : app.name }
               })}
-            </select>
+            />
           </div>
 
           {selectedApp ? (
             <div className="space-y-2">
               <Label htmlFor="deploy-version-select">{t('deviceDetail.appDeployments.deployVersionLabel')}</Label>
-              <select
+              <FlatSelect
                 id="deploy-version-select"
-                className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
                 value={selectedVersionId || 'latest'}
                 disabled={assignMutation.isPending}
-                onChange={(event) => setSelectedVersionId(event.target.value)}
-              >
-                <option value="latest">
-                  {t('deviceDetail.appDeployments.deployVersionLatest', {
-                    version: selectedApp.latestVersion || '—',
-                  })}
-                </option>
-                {selectedApp.versions.map((version) => (
-                  <option key={version.id} value={String(version.id)}>
-                    {version.version || `#${version.id}`}
-                  </option>
-                ))}
-              </select>
+                onChange={setSelectedVersionId}
+                options={[
+                  {
+                    value: 'latest',
+                    label: t('deviceDetail.appDeployments.deployVersionLatest', { version: selectedApp.latestVersion || '—' }),
+                  },
+                  ...selectedApp.versions.map((version) => ({
+                    value: String(version.id), label: version.version || '#' + version.id,
+                  })),
+                ]}
+              />
               <p className="text-xs text-muted-foreground">{formatLatestVersionLabel(selectedApp)}</p>
             </div>
           ) : null}
 
           {softwareAppsQuery.isError ? (
-            <p className="text-xs text-destructive">{t('deviceDetail.appDeployments.deployLoadError')}</p>
+            <div role="alert" className="space-y-2">
+              <p className="text-sm text-destructive">{t('deviceDetail.appDeployments.deployLoadError')}</p>
+              <Button type="button" variant="outline" onClick={() => void softwareAppsQuery.refetch()}>{t('common.retry')}</Button>
+            </div>
           ) : null}
           {!softwareAppsQuery.isLoading && !softwareAppsQuery.isError && catalogApps.length === 0 ? (
             <p className="text-xs text-muted-foreground">{t('deviceDetail.appDeployments.deployCatalogEmpty')}</p>
@@ -151,7 +149,7 @@ export function DeployApplicationDialog({
           <Button type="button" variant="outline" onClick={() => handleOpenChange(false)} disabled={assignMutation.isPending}>
             {t('common.cancel')}
           </Button>
-          <Button type="button" onClick={() => void handleDeploy()} disabled={!selectedAppId || assignMutation.isPending}>
+          <Button type="button" onClick={() => void handleDeploy()} disabled={!canDeploy}>
             {t('deviceDetail.appDeployments.deployConfirm')}
           </Button>
         </DialogFooter>

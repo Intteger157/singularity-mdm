@@ -1,12 +1,12 @@
-import { Loader2, Pencil, Trash2, Upload } from 'lucide-react'
+import { History, Loader2, SlidersHorizontal, Settings2, Pencil, Trash2, Upload } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { uploadSoftwareApp } from '@/features/windows/applications/api/windows-applications-api'
-import { AppUploadProgress } from '@/features/windows/applications/components/AppUploadProgress'
+import { VersionProfilesDialog } from './VersionProfilesDialog'
+import { ApplicationProfiles } from './ApplicationProfiles'
 import {
   isSupportedInstaller,
-  type UploadProgressState,
 } from '@/features/windows/applications/utils/installer-upload'
 import {
   useDeleteApplicationVersionMutation,
@@ -15,7 +15,7 @@ import {
   useUpdateSoftwareAppMutation,
 } from '@/features/windows/applications/hooks/use-windows-software-apps'
 import type { ApplicationVersion } from '@/features/windows/applications/types/software-app'
-import { formatLatestVersionLabel } from '@/features/windows/applications/types/software-app'
+import { formatWindowsTimestamp } from '@/features/windows/lib/format-windows-timestamp'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -42,9 +42,9 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { WindowsTabs } from '@/features/windows/components/WindowsTabs'
+import { Tabs, TabsContent } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
-import { cn } from '@/lib/utils'
 import { ConfirmDeleteDialog } from '@/shared/components/ConfirmDeleteDialog'
 import { usePermissions } from '@/features/auth/hooks/use-permissions'
 import { toast } from 'sonner'
@@ -61,25 +61,14 @@ interface GeneralFormValues {
   description: string
 }
 
-function formatTimestamp(value: string): string {
-  const parsed = Date.parse(value)
-  if (Number.isNaN(parsed)) {
-    return '—'
-  }
-  return new Intl.DateTimeFormat(undefined, {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  }).format(parsed)
-}
-
 export function ApplicationEditSheet({ open, onOpenChange, appId }: ApplicationEditSheetProps) {
   const { t } = useTranslation()
-  const { canMutate } = usePermissions()
+  const { atLeast } = usePermissions()
+  const canMutate = atLeast('high')
   const appQuery = useSoftwareAppQuery(appId, open && appId != null)
   const updateMutation = useUpdateSoftwareAppMutation()
   const versionUploadRef = useRef<HTMLInputElement>(null)
-  const [uploadingVersion, setUploadingVersion] = useState(false)
-  const [uploadProgress, setUploadProgress] = useState<UploadProgressState | null>(null)
+  const [pendingFile, setPendingFile] = useState<File | null>(null)
   const [versionOverride, setVersionOverride] = useState('')
   const [publisherOverride, setPublisherOverride] = useState('')
   const [installArgsOverride, setInstallArgsOverride] = useState('')
@@ -95,8 +84,7 @@ export function ApplicationEditSheet({ open, onOpenChange, appId }: ApplicationE
       setVersionOverride('')
       setPublisherOverride('')
       setInstallArgsOverride('')
-      setUploadingVersion(false)
-      setUploadProgress(null)
+      setPendingFile(null)
       return
     }
     const app = appQuery.data
@@ -128,43 +116,6 @@ export function ApplicationEditSheet({ open, onOpenChange, appId }: ApplicationE
     }
   })
 
-  const handleUploadVersion = async (file: File) => {
-    if (!appId || !isSupportedInstaller(file)) {
-      toast.error(t('windowsAppCatalog.form.uploadInvalidType'))
-      return
-    }
-
-    setUploadingVersion(true)
-    setUploadProgress(null)
-    try {
-      const manualVersion = versionOverride.trim()
-      const manualPublisher = publisherOverride.trim()
-      const manualInstallArgs = installArgsOverride.trim()
-      const result = await uploadSoftwareApp(file, {
-        appId,
-        ...(manualVersion ? { version: manualVersion } : {}),
-        ...(manualPublisher ? { publisher: manualPublisher } : {}),
-        ...(manualInstallArgs ? { installArgs: manualInstallArgs } : {}),
-        onUploadProgress: setUploadProgress,
-      })
-      setVersionOverride(result.version)
-      setPublisherOverride(result.publisher?.trim() ?? publisherOverride)
-      if (!manualInstallArgs && result.suggestedArgs?.trim()) {
-        setInstallArgsOverride(result.suggestedArgs.trim())
-      }
-      await appQuery.refetch()
-      toast.success(t('windowsAppCatalog.form.versionUploaded'))
-    } catch {
-      toast.error(t('windowsAppCatalog.form.uploadError'))
-    } finally {
-      setUploadingVersion(false)
-      setUploadProgress(null)
-      if (versionUploadRef.current) {
-        versionUploadRef.current.value = ''
-      }
-    }
-  }
-
   const app = appQuery.data
 
   return (
@@ -173,10 +124,10 @@ export function ApplicationEditSheet({ open, onOpenChange, appId }: ApplicationE
         side="right"
         className="flex w-full flex-col overflow-hidden data-[side=right]:w-full data-[side=right]:sm:max-w-4xl"
       >
-        <SheetHeader className="shrink-0">
+        <SheetHeader className="shrink-0 pr-12 pb-0 wrap-anywhere">
           <SheetTitle>{app?.name ?? t('windowsAppCatalog.form.editTitle')}</SheetTitle>
           <SheetDescription>
-            {app ? formatLatestVersionLabel(app) : t('windowsAppCatalog.form.description')}
+            {app?.latestVersion ? t('windowsAppCatalog.publish.currentLatest', { version: app.latestVersion }) : t('windowsAppCatalog.form.description')}
           </SheetDescription>
         </SheetHeader>
 
@@ -187,22 +138,31 @@ export function ApplicationEditSheet({ open, onOpenChange, appId }: ApplicationE
           </div>
         ) : null}
 
+        {appQuery.isError && (
+          <div role="alert" className="flex flex-wrap items-center gap-3 px-4 text-destructive">
+            {t('common.loadError')}
+            <Button className="text-foreground" variant="outline" onClick={() => void appQuery.refetch()}>
+              {t('common.retry')}
+            </Button>
+          </div>
+        )}
+
         {app ? (
           <Tabs
             value={activeTab}
             onValueChange={setActiveTab}
             className="flex min-h-0 flex-1 flex-col px-4 pb-4"
           >
-            <TabsList className="w-full shrink-0">
-              <TabsTrigger value="general" className="flex-1">
-                {t('windowsAppCatalog.form.tabGeneral')}
-              </TabsTrigger>
-              <TabsTrigger value="versions" className="flex-1">
-                {t('windowsAppCatalog.form.tabVersions')}
-              </TabsTrigger>
-            </TabsList>
+            <WindowsTabs
+              label={t('windowsAppCatalog.form.editTitle')}
+              tabs={[
+                { value: 'general', label: t('windowsAppCatalog.form.tabGeneral'), icon: Settings2 },
+                { value: 'versions', label: t('windowsAppCatalog.form.tabVersions'), icon: History },
+                { value: 'profiles', label: t('windowsAppCatalog.profiles.title'), icon: SlidersHorizontal },
+              ]}
+            />
 
-            <TabsContent value="general" className="mt-4 space-y-4">
+            <TabsContent value="general" className="mt-2 min-h-0 flex-1 space-y-4 overflow-y-auto p-1">
               <Form {...form}>
                 <form onSubmit={(event) => void handleGeneralSubmit(event)} className="space-y-4">
                   <FormField
@@ -210,9 +170,9 @@ export function ApplicationEditSheet({ open, onOpenChange, appId }: ApplicationE
                     name="name"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>{t('windowsAppCatalog.form.name')}</FormLabel>
+                        <FormLabel htmlFor="edit-app-name">{t('windowsAppCatalog.form.name')}</FormLabel>
                         <FormControl>
-                          <Input {...field} autoComplete="off" required />
+                          <Input id="edit-app-name" {...field} autoComplete="off" required readOnly={!canMutate} />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
@@ -223,9 +183,9 @@ export function ApplicationEditSheet({ open, onOpenChange, appId }: ApplicationE
                     name="publisher"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>{t('windowsAppCatalog.form.publisher')}</FormLabel>
+                        <FormLabel htmlFor="edit-app-publisher-name">{t('windowsAppCatalog.form.publisher')}</FormLabel>
                         <FormControl>
-                          <Input {...field} autoComplete="off" />
+                          <Input id="edit-app-publisher-name" {...field} autoComplete="off" readOnly={!canMutate} />
                         </FormControl>
                       </FormItem>
                     )}
@@ -235,15 +195,15 @@ export function ApplicationEditSheet({ open, onOpenChange, appId }: ApplicationE
                     name="description"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>{t('windowsAppCatalog.form.descriptionLabel')}</FormLabel>
+                        <FormLabel htmlFor="edit-app-description">{t('windowsAppCatalog.form.descriptionLabel')}</FormLabel>
                         <FormControl>
-                          <Textarea {...field} rows={4} />
+                          <Textarea id="edit-app-description" {...field} rows={4} readOnly={!canMutate} />
                         </FormControl>
                       </FormItem>
                     )}
                   />
                   {canMutate && (
-                    <SheetFooter className="px-0">
+                    <SheetFooter className="px-0 sm:flex-row sm:justify-end">
                       <Button type="submit" disabled={updateMutation.isPending}>
                         {t('common.save')}
                       </Button>
@@ -253,7 +213,7 @@ export function ApplicationEditSheet({ open, onOpenChange, appId }: ApplicationE
               </Form>
             </TabsContent>
 
-            <TabsContent value="versions" className="mt-4 min-h-0 flex-1 space-y-4 overflow-y-auto">
+            <TabsContent value="versions" className="mt-2 min-h-0 flex-1 space-y-4 overflow-y-auto p-1">
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-2">
                   <label htmlFor="edit-app-version" className="text-sm font-medium">
@@ -264,21 +224,19 @@ export function ApplicationEditSheet({ open, onOpenChange, appId }: ApplicationE
                     value={versionOverride}
                     placeholder={t('windowsAppCatalog.form.autoDetectPlaceholder')}
                     autoComplete="off"
-                    disabled={uploadingVersion}
                     onChange={(event) => setVersionOverride(event.target.value)}
                   />
                   <p className="text-xs text-muted-foreground">{t('windowsAppCatalog.form.versionHint')}</p>
                 </div>
                 <div className="space-y-2">
-                  <label htmlFor="edit-app-publisher" className="text-sm font-medium">
+                  <label htmlFor="edit-app-version-publisher" className="text-sm font-medium">
                     {t('windowsAppCatalog.form.publisher')}
                   </label>
                   <Input
-                    id="edit-app-publisher"
+                    id="edit-app-version-publisher"
                     value={publisherOverride}
                     placeholder={t('windowsAppCatalog.form.autoDetectPlaceholder')}
                     autoComplete="off"
-                    disabled={uploadingVersion}
                     onChange={(event) => setPublisherOverride(event.target.value)}
                   />
                   <p className="text-xs text-muted-foreground">{t('windowsAppCatalog.form.publisherHint')}</p>
@@ -294,7 +252,6 @@ export function ApplicationEditSheet({ open, onOpenChange, appId }: ApplicationE
                   placeholder="/VERYSILENT /SUPPRESSMSGBOXES"
                   rows={2}
                   autoComplete="off"
-                  disabled={uploadingVersion}
                   onChange={(event) => setInstallArgsOverride(event.target.value)}
                 />
                 <div className="space-y-1 text-xs text-muted-foreground">
@@ -308,12 +265,12 @@ export function ApplicationEditSheet({ open, onOpenChange, appId }: ApplicationE
                 type="file"
                 accept=".exe,.msi"
                 className="hidden"
-                disabled={uploadingVersion}
                 onChange={(event) => {
                   const file = event.target.files?.[0]
-                  if (file) {
-                    void handleUploadVersion(file)
-                  }
+                  event.target.value = ''
+                  if (!file) return
+                  if (isSupportedInstaller(file)) setPendingFile(file)
+                  else toast.error(t('windowsAppCatalog.form.uploadInvalidType'))
                 }}
               />
               {canMutate && (
@@ -327,30 +284,42 @@ export function ApplicationEditSheet({ open, onOpenChange, appId }: ApplicationE
                     }
                   }}
                   onClick={() => versionUploadRef.current?.click()}
-                  className={cn(
-                    'flex min-h-24 cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border border-dashed px-4 py-4 text-center',
-                    uploadingVersion && 'pointer-events-none opacity-70',
-                  )}
+                  className="flex min-h-24 cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border border-dashed px-4 py-4 text-center"
                 >
-                  {uploadingVersion && uploadProgress ? (
-                    <div className="w-full max-w-md px-4">
-                      <AppUploadProgress progress={uploadProgress} />
-                    </div>
-                  ) : uploadingVersion ? (
-                    <>
-                      <Loader2 className="size-5 animate-spin text-muted-foreground" />
-                      <p className="text-sm">{t('windowsAppCatalog.form.uploading')}</p>
-                    </>
-                  ) : (
-                    <>
-                      <Upload className="size-5 text-muted-foreground" />
-                      <p className="text-sm font-medium">{t('windowsAppCatalog.form.uploadNewVersion')}</p>
-                    </>
-                  )}
+                  <Upload className="size-5 text-muted-foreground" />
+                  <p className="text-sm font-medium">{t('windowsAppCatalog.form.uploadNewVersion')}</p>
                 </div>
+              )}
+              {pendingFile && (
+                <VersionProfilesDialog
+                  appId={app.id}
+                  description={[app.name, versionOverride.trim(), pendingFile.name].filter(Boolean).join(' · ')}
+                  onCancel={() => setPendingFile(null)}
+                  onPublish={async (profilePlan, onUploadProgress) => {
+                    await uploadSoftwareApp(pendingFile, {
+                      appId: app.id,
+                      version: versionOverride,
+                      publisher: publisherOverride,
+                      installArgs: installArgsOverride,
+                      profilePlan,
+                      onUploadProgress,
+                    })
+                  }}
+                  onPublished={() => {
+                    setPendingFile(null)
+                    setVersionOverride('')
+                    setPublisherOverride('')
+                    setInstallArgsOverride('')
+                    toast.success(t('windowsAppCatalog.form.versionUploaded'))
+                  }}
+                />
               )}
 
               <VersionsTable appId={app.id} versions={app.versions} />
+            </TabsContent>
+
+            <TabsContent value="profiles" keepMounted className="mt-2 min-h-0 flex-1 overflow-y-auto">
+              <ApplicationProfiles key={app.id} app={app} />
             </TabsContent>
           </Tabs>
         ) : null}
@@ -360,7 +329,7 @@ export function ApplicationEditSheet({ open, onOpenChange, appId }: ApplicationE
 }
 
 function VersionsTable({ appId, versions }: { appId: number; versions: ApplicationVersion[] }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const { canMutate, canDeleteCritical } = usePermissions()
   const deleteMutation = useDeleteApplicationVersionMutation()
   const updateMutation = useUpdateApplicationVersionMutation()
@@ -447,8 +416,8 @@ function VersionsTable({ appId, versions }: { appId: number; versions: Applicati
             <li key={version.id} className="flex items-start gap-2 p-3 sm:gap-3">
               <div className="min-w-0 flex-1 space-y-2">
                 <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                  <span className="font-medium tabular-nums">{version.version || '—'}</span>
-                  <span className="text-xs text-muted-foreground">{formatTimestamp(version.uploadedAt)}</span>
+                  <span className="font-medium wrap-anywhere tabular-nums">{version.version || '—'}</span>
+                  <span className="text-xs text-muted-foreground">{formatWindowsTimestamp(version.uploadedAt, i18n.language)}</span>
                 </div>
                 <div className="text-xs leading-relaxed">
                   <span className="font-medium text-muted-foreground">
@@ -497,7 +466,7 @@ function VersionsTable({ appId, versions }: { appId: number; versions: Applicati
           }
         }}
       >
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-md">
           <DialogHeader>
             <DialogTitle>{t('windowsAppCatalog.versions.editTitle')}</DialogTitle>
             <DialogDescription>{t('windowsAppCatalog.versions.editDescription')}</DialogDescription>

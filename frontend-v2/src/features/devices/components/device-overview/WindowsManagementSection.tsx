@@ -12,7 +12,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import type { TFunction } from 'i18next'
 
 const CONFIGURATION_TAG_CLASS =
-  'rounded border border-border/80 bg-muted/30 px-2 py-0.5 text-xs font-medium text-muted-foreground dark:border-[#242424]'
+  'rounded border border-border/80 bg-muted/30 px-2 py-0.5 text-xs font-medium text-muted-foreground'
 
 function buildConfigurationTags(payload: WindowsConfigProfilePayload, t: TFunction): string[] {
   return [
@@ -110,7 +110,7 @@ export function WindowsManagementSection({ hardwareId }: WindowsManagementSectio
             {deploymentItems.map((item) => (
               <li
                 key={item.appId}
-                className="flex items-center justify-between gap-3 rounded-md border border-border/50 px-3 py-2 text-sm dark:border-[#242424]/80"
+                className="flex items-center justify-between gap-3 rounded-md border border-border/50 px-3 py-2 text-sm"
               >
                 <span className="min-w-0 truncate font-medium">{item.appName}</span>
                 <Badge

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
-import { Plus } from 'lucide-react'
+import { Loader2, Monitor, Plus, Smartphone } from 'lucide-react'
 import { DeviceSearchInput } from '@/features/devices/components/DeviceSearchInput'
 import { DeviceListSortSelect } from '@/features/devices/components/DeviceListSortSelect'
 import { DeviceDeleteDialog } from '@/features/devices/components/DeviceDeleteDialog'
@@ -25,13 +25,15 @@ import { WindowsEnrollmentDialog } from '@/features/windows/components/WindowsEn
 import { getConfigurationQrCodeKey } from '@/features/devices/api/devices-api'
 import { useDevicesQuery } from '@/features/devices/hooks/use-devices-query'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Tabs, TabsContent } from '@/components/ui/tabs'
+import { ManagementTabs } from '@/shared/components/ManagementTabs'
+import { ListPagination } from '@/shared/components/ListPagination'
 import { isMockApiEnabled } from '@/shared/api/mock-utils'
 import { useDebouncedValue } from '@/shared/hooks/use-debounced-value'
 import { isPlatform } from '@/shared/api/types/platform'
 import { usePermissions } from '@/features/auth/hooks/use-permissions'
 import type { DeviceView } from '@/shared/api/types/device'
-import { PageContainer, PageHeader, PageToolbar } from '@/shared/layout/page-layout'
+import { PageContainer, PageHeader } from '@/shared/layout/page-layout'
 import {
   loadSortPresetId,
   resolveSortPreset,
@@ -109,6 +111,10 @@ export function DevicesPage({ platform: platformParam }: DevicesPageProps) {
   const isSearchPending = searchInput.trim() !== debouncedSearch.trim()
   const isSearching = isFetching && (isSearchPending || Boolean(searchValue))
 
+  useEffect(() => {
+    if (!isFetching && data && pageNum > totalPages) setPageNum(totalPages)
+  }, [data, isFetching, pageNum, totalPages])
+
   const handlePlatformChange = (next: 'android' | 'windows') => {
     void navigate({
       to: '/devices',
@@ -142,139 +148,107 @@ export function DevicesPage({ platform: platformParam }: DevicesPageProps) {
       : undefined
 
   return (
-    <PageContainer size={platform === 'windows' ? 'default' : 'wide'}>
+    <PageContainer size="wide">
       <PageHeader
         title={t('devices.title')}
         description={platform === 'android' ? t('devices.subtitle') : t('devices.subtitleWindows')}
       >
-        {lockedPlatform == null && (
-          <div className="flex rounded-lg border p-1">
-            <Button
-              type="button"
-              size="sm"
-              variant={platform === 'android' ? 'default' : 'ghost'}
-              onClick={() => handlePlatformChange('android')}
-            >
-              Android
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant={platform === 'windows' ? 'default' : 'ghost'}
-              onClick={() => handlePlatformChange('windows')}
-            >
-              Windows
-            </Button>
-          </div>
+        {canMutate && (
+          <Button type="button" onClick={platform === 'android' ? openAdd : () => setWindowsEnrollmentOpen(true)}>
+            <Plus />
+            {t('devices.add')}
+          </Button>
         )}
       </PageHeader>
 
-      <PageToolbar>
-        <div className="flex flex-1 flex-col gap-3 sm:flex-row sm:items-center sm:gap-2">
-          <DeviceSearchInput
-            value={searchInput}
-            onChange={setSearchInput}
-            placeholder={
-              platform === 'windows'
-                ? t('devices.searchPlaceholderWindows')
-                : t('devices.searchPlaceholder')
-            }
-            isSearching={isSearching}
-          />
-          <DeviceListSortSelect
-            platform={platform}
-            value={sortPresetId}
-            onChange={(next) => {
-              setSortPresetId(next)
-              saveSortPresetId(platform, next)
-            }}
-          />
-        </div>
-        {platform === 'android' && (
-          <DeviceColumnsMenu
-            hiddenColumns={hiddenAndroidColumns}
-            onChange={(columns) => {
-              setHiddenAndroidColumns(columns)
-              saveHiddenAndroidColumns(columnStorageKey, columns)
-            }}
+      <Tabs value={platform} onValueChange={(next) => {
+        if (!lockedPlatform && isPlatform(next)) handlePlatformChange(next)
+      }}>
+        {lockedPlatform == null && (
+          <ManagementTabs
+            label={t('devices.title')}
+            tabs={[
+              { value: 'android', label: 'Android', icon: Smartphone },
+              { value: 'windows', label: 'Windows', icon: Monitor },
+            ]}
           />
         )}
-        {canMutate && platform === 'android' && (
-          <Button type="button" onClick={openAdd}>
-            <Plus className="size-4" />
-            {t('devices.add')}
-          </Button>
-        )}
-        {canMutate && platform === 'windows' && (
-          <Button type="button" onClick={() => setWindowsEnrollmentOpen(true)}>
-            <Plus className="size-4" />
-            {t('devices.add')}
-          </Button>
-        )}
-      </PageToolbar>
-
-      {error && (
-        <Card className="border-destructive/40">
-          <CardHeader>
-            <CardTitle className="text-destructive">{t('devices.errorTitle')}</CardTitle>
-            <CardDescription>{t('devices.errorDescription')}</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Button type="button" variant="outline" onClick={() => void refetch()}>
-              {t('devices.retry')}
-            </Button>
-          </CardContent>
-        </Card>
-      )}
-
-      {data && (
-        <>
-          <DeviceTable
-            data={data}
-            platform={platform}
-            isLoading={isLoading || isFetching}
-            searchQuery={searchValue}
-            hiddenAndroidColumns={hiddenAndroidColumns}
-            onEditDevice={platform === 'android' ? openEdit : undefined}
-            onQrDevice={platform === 'android' ? setQrDevice : undefined}
-            onDeleteDevice={setDeleteDevice}
-            onMenuAction={platform === 'android' ? handleMenuAction : undefined}
-          />
-
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-sm text-muted-foreground">
-              {t('devices.paginationSummary', {
-                from: totalItems === 0 ? 0 : (pageNum - 1) * PAGE_SIZE + 1,
-                to: Math.min(pageNum * PAGE_SIZE, totalItems),
-                total: totalItems,
-              })}
-            </p>
-            <div className="flex items-center gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={pageNum <= 1 || isFetching}
-                onClick={() => setPageNum((p) => Math.max(1, p - 1))}
-              >
-                {t('devices.prevPage')}
-              </Button>
-              <span className="text-sm text-muted-foreground">
-                {t('devices.pageOf', { page: pageNum, total: totalPages })}
+        <TabsContent key={platform} value={platform} className="min-w-0">
+          <div className="@container overflow-hidden rounded-xl border bg-card text-sm">
+            <div className="flex flex-wrap items-center gap-3 border-b p-3">
+              <DeviceSearchInput
+                value={searchInput}
+                onChange={setSearchInput}
+                placeholder={t(platform === 'windows' ? 'devices.searchPlaceholderWindows' : 'devices.searchPlaceholder')}
+                isSearching={isSearching}
+              />
+              <DeviceListSortSelect
+                platform={platform}
+                value={sortPreset.id}
+                onChange={(next) => {
+                  setSortPresetId(next)
+                  saveSortPresetId(platform, next)
+                }}
+              />
+              {platform === 'android' && (
+                <DeviceColumnsMenu
+                  hiddenColumns={hiddenAndroidColumns}
+                  onChange={(columns) => {
+                    setHiddenAndroidColumns(columns)
+                    saveHiddenAndroidColumns(columnStorageKey, columns)
+                  }}
+                />
+              )}
+              <span role="status" className="ml-auto pr-1 text-xs text-muted-foreground tabular-nums">
+                {data && !error && t('common.list.count', { count: totalItems })}
               </span>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={pageNum >= totalPages || isFetching}
-                onClick={() => setPageNum((p) => p + 1)}
-              >
-                {t('devices.nextPage')}
-              </Button>
             </div>
+            {error ? (
+              <div role="alert" className="space-y-3 px-4 py-12 text-center">
+                <p className="text-destructive">{t('devices.errorDescription')}</p>
+                <Button type="button" variant="outline" onClick={() => void refetch()}>{t('common.retry')}</Button>
+              </div>
+            ) : !data || isLoading ? (
+              <div role="status" className="flex items-center justify-center gap-2 py-12 text-muted-foreground">
+                <Loader2 className="size-4 animate-spin" />
+                {t('devices.loading')}
+              </div>
+            ) : (
+              <>
+                <DeviceTable
+                  data={data}
+                  platform={platform}
+                  isLoading={isFetching}
+                  searchQuery={searchValue}
+                  hiddenAndroidColumns={hiddenAndroidColumns}
+                  onEditDevice={platform === 'android' ? openEdit : undefined}
+                  onQrDevice={platform === 'android' ? setQrDevice : undefined}
+                  onDeleteDevice={setDeleteDevice}
+                  onMenuAction={platform === 'android' ? handleMenuAction : undefined}
+                />
+                {!totalItems && searchValue && !isFetching && (
+                  <div className="pb-6 text-center">
+                    <Button type="button" variant="outline" onClick={() => setSearchInput('')}>{t('common.list.reset')}</Button>
+                  </div>
+                )}
+                {totalPages > 1 && (
+                  <div className="border-t p-3 [&_div]:flex-wrap">
+                    <ListPagination
+                      pageNum={pageNum}
+                      totalPages={totalPages}
+                      totalItems={totalItems}
+                      from={(pageNum - 1) * PAGE_SIZE + 1}
+                      to={Math.min(pageNum * PAGE_SIZE, totalItems)}
+                      disabled={isFetching}
+                      onPageChange={setPageNum}
+                    />
+                  </div>
+                )}
+              </>
+            )}
           </div>
-        </>
-      )}
+        </TabsContent>
+      </Tabs>
 
       <DeviceFormDialog
         open={formOpen}

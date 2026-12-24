@@ -1,0 +1,127 @@
+/* Tables with inline form controls stack when their own panel becomes narrow. */
+.editor-table {
+  container: editor / inline-size;
+}
+
+.editor-table table {
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.editor-table :is(th, td) {
+  padding-inline: 0.75rem;
+}
+
+.editor-table th {
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+.editor-table [role="combobox"] {
+  min-width: 8.5rem;
+}
+
+.editor-table thead.sticky {
+  background: var(--muted);
+}
+
+.device-list :is(th, td) {
+  padding: 0.75rem 0.5rem;
+}
+
+.device-list th {
+  white-space: normal;
+  overflow-wrap: normal;
+}
+
+.device-list :is(th, td):first-child {
+  padding-left: 1rem;
+}
+
+.device-list :is(th, td):last-child {
+  padding-right: 1rem;
+}
+
+@container editor (width < 49rem) {
+  .editor-table :is(table, tbody) {
+    display: block;
+  }
+
+  .editor-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .editor-table tbody tr {
+    display: grid;
+    gap: 0.625rem;
+    padding: 0.875rem;
+  }
+
+  .editor-table td:not([colspan]) {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    gap: 0.125rem 0.5rem;
+    align-items: center;
+    max-width: none;
+    padding: 0;
+    white-space: normal;
+    text-align: right;
+    justify-items: end;
+    overflow: visible;
+  }
+
+  .editor-table td:not([colspan])::before {
+    content: attr(data-label);
+    justify-self: start;
+    color: var(--muted-foreground);
+    font: 0.75rem/1.35 var(--font-sans);
+    text-align: left;
+  }
+
+  .editor-table td > * {
+    grid-column: 2;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .editor-table td[colspan] {
+    display: block;
+  }
+
+  .device-list td.device-name,
+  .device-list td.device-actions {
+    order: -1;
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    font-weight: 600;
+    text-align: left;
+  }
+
+  .device-list td.device-actions {
+    justify-content: flex-end;
+  }
+
+  .device-list td.device-name::before,
+  .device-list td.device-actions::before {
+    display: none;
+  }
+
+  .device-list tbody tr {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.5rem;
+  }
+
+  .device-list td:not(.device-name, .device-actions) {
+    grid-column: 1 / -1;
+    font-size: 0.8125rem;
+  }
+
+  .editor-table [role="combobox"] {
+    min-width: 0;
+  }
+}

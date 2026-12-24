@@ -40,6 +40,7 @@ export function ConfigurationAppVersionDialog({
   const [versions, setVersions] = useState<ApplicationVersion[]>([])
   const [selectedVersionId, setSelectedVersionId] = useState<number>(0)
   const [skipVersionCheck, setSkipVersionCheck] = useState(false)
+  const [retry, setRetry] = useState(0)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | undefined>()
 
@@ -48,6 +49,8 @@ export function ConfigurationAppVersionDialog({
       return
     }
 
+    let cancelled = false
+    setVersions([])
     setLoading(true)
     setError(undefined)
     setSkipVersionCheck(applicationParameters?.skipVersionCheck === true)
@@ -55,17 +58,29 @@ export function ConfigurationAppVersionDialog({
 
     void fetchApplicationVersions(application.id)
       .then((data) => {
-        setVersions(data)
+        if (cancelled) return
+        setVersions(data.filter((version) => version.id != null))
         if (!application.usedVersionId && data[0]?.id) {
           setSelectedVersionId(data[0].id)
         }
       })
-      .catch(() => setError(t('common.loadError')))
-      .finally(() => setLoading(false))
-  }, [open, application, applicationParameters, t])
+      .catch(() => {
+        if (!cancelled) setError(t('common.loadError'))
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false)
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [open, application, applicationParameters, t, retry])
+
+  const canApply = !loading && !error && selectedVersionId > 0 &&
+    versions.some((version) => version.id === selectedVersionId)
 
   const handleApply = () => {
-    if (!application?.id || !selectedVersionId) {
+    if (!application?.id || !canApply) {
       return
     }
 
@@ -83,7 +98,7 @@ export function ConfigurationAppVersionDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md">
+      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto wrap-anywhere sm:max-w-md">
         <DialogHeader>
           <DialogTitle>{application?.name ?? t('configurations.editor.versionDialog.title')}</DialogTitle>
           <DialogDescription>{t('configurations.editor.versionDialog.description')}</DialogDescription>
@@ -91,11 +106,21 @@ export function ConfigurationAppVersionDialog({
 
         {loading ? (
           <p className="text-sm text-muted-foreground">{t('common.loading')}</p>
+        ) : error ? (
+          <div role="alert" className="space-y-2">
+            <p className="text-sm text-destructive">{error}</p>
+            <Button type="button" variant="outline" onClick={() => setRetry((value) => value + 1)}>
+              {t('common.retry')}
+            </Button>
+          </div>
+        ) : !versions.length ? (
+          <p className="text-sm text-muted-foreground">{t('applications.versions.empty')}</p>
         ) : (
           <div className="space-y-4">
             <FormSelect
               id="app-version-select"
               label={t('configurations.editor.versionDialog.version')}
+              placeholder={t('configurations.editor.versionDialog.title')}
               value={selectedVersionId}
               onChange={(value) => setSelectedVersionId(Number(value))}
               options={versions.map((version) => ({
@@ -110,8 +135,6 @@ export function ConfigurationAppVersionDialog({
               checked={skipVersionCheck}
               onCheckedChange={setSkipVersionCheck}
             />
-
-            {error ? <p className="text-sm text-destructive">{error}</p> : null}
           </div>
         )}
 
@@ -119,7 +142,7 @@ export function ConfigurationAppVersionDialog({
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
             {t('common.cancel')}
           </Button>
-          <Button type="button" disabled={loading || !selectedVersionId} onClick={handleApply}>
+          <Button type="button" disabled={!canApply} onClick={handleApply}>
             {t('configurations.editor.versionDialog.apply')}
           </Button>
         </DialogFooter>

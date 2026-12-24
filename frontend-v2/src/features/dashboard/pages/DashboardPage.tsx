@@ -1,194 +1,110 @@
-import { useEffect, useMemo, useRef } from 'react'
-import { useNavigate } from '@tanstack/react-router'
+import { Link, useNavigate } from '@tanstack/react-router'
+import { Monitor, Smartphone } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { toast } from 'sonner'
+import { Button } from '@/components/ui/button'
+import { Tabs, TabsContent } from '@/components/ui/tabs'
+import { usePermissions } from '@/features/auth/hooks/use-permissions'
 import { DashboardAlerts } from '@/features/dashboard/components/DashboardAlerts'
 import { DashboardAppVersionMismatches } from '@/features/dashboard/components/DashboardAppVersionMismatches'
-import { DashboardApplicationHealth } from '@/features/dashboard/components/DashboardApplicationHealth'
 import { DashboardAttentionDevices } from '@/features/dashboard/components/DashboardAttentionDevices'
 import { DashboardEnrollmentTrend } from '@/features/dashboard/components/DashboardEnrollmentTrend'
-import { DashboardFleetHealth } from '@/features/dashboard/components/DashboardFleetHealth'
 import { DashboardHeader } from '@/features/dashboard/components/DashboardHeader'
 import { DashboardOverviewRow } from '@/features/dashboard/components/DashboardOverviewRow'
-import {
-  DashboardQuickActions,
-  DashboardQuickActionsInline,
-} from '@/features/dashboard/components/DashboardQuickActions'
-import { DashboardRecentActivity } from '@/features/dashboard/components/DashboardRecentActivity'
 import { deriveDashboardMetrics } from '@/features/dashboard/lib/dashboard-metrics'
+import { dashboardPanelClass } from '@/features/dashboard/lib/dashboard-styles'
 import {
   useDashboardAppVersionMismatchesQuery,
   useDashboardAttentionDevicesQuery,
   useDeviceSummaryQuery,
 } from '@/features/dashboard/hooks/use-device-summary-query'
-import { usePermissions } from '@/features/auth/hooks/use-permissions'
-import { Button } from '@/components/ui/button'
-import { PageContainer } from '@/shared/layout/page-layout'
+import { isPlatform, type Platform } from '@/shared/api/types/platform'
+import { ManagementTabs } from '@/shared/components/ManagementTabs'
 import { usePeriodicNow } from '@/shared/hooks/use-periodic-now'
-import type { Platform } from '@/shared/api/types/platform'
+import { PageContainer } from '@/shared/layout/page-layout'
 
-interface DashboardPageProps {
-  platform: Platform
-}
-
-export function DashboardPage({ platform: requestedPlatform }: DashboardPageProps) {
+export function DashboardPage({ platform: requestedPlatform }: { platform: Platform }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const { lockedPlatform } = usePermissions()
+  const { lockedPlatform, canMutate } = usePermissions()
   const platform = lockedPlatform ?? requestedPlatform
   usePeriodicNow()
-  const summaryQuery = useDeviceSummaryQuery(platform)
-  const attentionQuery = useDashboardAttentionDevicesQuery(platform, 5)
-  const appVersionDriftQuery = useDashboardAppVersionMismatchesQuery(platform)
+  const overview = useDeviceSummaryQuery(platform)
+  const attention = useDashboardAttentionDevicesQuery(platform)
+  const versions = useDashboardAppVersionMismatchesQuery(platform)
+  const busy = overview.isFetching || attention.isFetching || versions.isFetching
+  const summary = overview.data?.summary
+  const metrics = summary && deriveDashboardMetrics(summary)
+  const unavailable = !metrics || metrics.inconsistent || summary?.sources?.[platform] === false
+  const limited = overview.data?.limited === true
+  const partial = overview.isError || limited || Boolean(overview.data?.warnings.length)
+  const empty = metrics?.total === 0 && !unavailable && !partial
 
-  useEffect(() => {
-    if (lockedPlatform && requestedPlatform !== lockedPlatform) {
-      void navigate({ to: '/dashboard', search: { platform: lockedPlatform }, replace: true })
-    }
-  }, [lockedPlatform, requestedPlatform, navigate])
-
-  const summary = summaryQuery.data?.summary
-  const metrics = useMemo(
-    () => (summary ? deriveDashboardMetrics(summary) : null),
-    [summary],
-  )
-
-  const partialWarnings = useMemo(() => {
-    const combined = [
-      ...(summaryQuery.data?.warnings ?? []),
-      ...(attentionQuery.data?.warnings ?? []),
-    ]
-    return [...new Set(combined)]
-  }, [summaryQuery.data?.warnings, attentionQuery.data?.warnings])
-
-  const warnedRef = useRef('')
-  useEffect(() => {
-    if (partialWarnings.length === 0) {
-      warnedRef.current = ''
-      return
-    }
-
-    const key = partialWarnings.join('|')
-    if (warnedRef.current === key) {
-      return
-    }
-    warnedRef.current = key
-    toast.warning(t('dashboard.partialData.title'), {
-      id: 'dashboard-partial-data',
-      description: partialWarnings.join(' '),
-    })
-  }, [partialWarnings, t])
-
-  if (summaryQuery.isLoading) {
-    return <DashboardSkeleton />
-  }
-
-  if (summaryQuery.error || !summary || !metrics) {
-    return (
-      <PageContainer size="full">
-        <div className="rounded-xl border border-destructive/40 bg-card p-6 dark:bg-[#111111]">
-          <h2 className="text-lg font-semibold text-destructive">{t('dashboard.errorTitle')}</h2>
-          <p className="mt-1 text-sm text-muted-foreground">{t('dashboard.errorDescription')}</p>
-          <Button
-            type="button"
-            variant="outline"
-            className="mt-4"
-            onClick={() => void summaryQuery.refetch()}
-          >
-            {t('dashboard.retry')}
-          </Button>
-        </div>
-      </PageContainer>
-    )
+  function refresh() {
+    void overview.refetch()
+    void attention.refetch()
+    if (platform === 'windows') void versions.refetch()
   }
 
   return (
-    <PageContainer size="full" className="pb-8">
+    <PageContainer size="wide">
       <DashboardHeader
         platform={platform}
-        dataUpdatedAt={summaryQuery.dataUpdatedAt}
-        isFetching={summaryQuery.isFetching}
-        onRefresh={() => void summaryQuery.refetch()}
+        dataUpdatedAt={unavailable ? 0 : overview.dataUpdatedAt}
+        isFetching={busy} onRefresh={refresh}
       />
-
-      <DashboardQuickActionsInline platform={platform} />
-
-      <DashboardAlerts metrics={metrics} platform={platform} />
-
-      <DashboardOverviewRow metrics={metrics} platform={platform} />
-
-      <div className="grid gap-6 xl:grid-cols-5">
-        <div className="xl:col-span-3">
-          <DashboardFleetHealth buckets={metrics.fleetHealth} total={metrics.total} />
-        </div>
-        <div className="xl:col-span-2">
-          <DashboardQuickActions platform={platform} />
-        </div>
-      </div>
-
-      <div className="grid gap-6 lg:grid-cols-2">
-        <DashboardEnrollmentTrend monthly={summary.devicesEnrolledMonthly} />
-        <DashboardApplicationHealth metrics={metrics} platform={platform} />
-      </div>
-
-      <div className="grid gap-6 lg:grid-cols-2">
-        <DashboardAttentionDevices
-          devices={attentionQuery.data?.devices ?? []}
-          platform={platform}
-          appIssueCount={metrics.installMismatch + metrics.installFailure}
-          isLoading={attentionQuery.isLoading}
-        />
-        <DashboardRecentActivity />
-      </div>
-
-      {platform === 'windows' ? (
-        <DashboardAppVersionMismatches
-          items={appVersionDriftQuery.data?.items ?? []}
-          devicesAffected={appVersionDriftQuery.data?.devicesAffected ?? 0}
-          isLoading={appVersionDriftQuery.isLoading}
-        />
-      ) : null}
-
-      {metrics.total === 0 ? (
-        <div className="rounded-xl border border-dashed border-border/70 px-6 py-8 text-center dark:border-[#242424]">
-          <p className="text-sm font-medium text-foreground">{t('dashboard.empty.noDevicesTitle')}</p>
-          <p className="mt-1 text-sm text-muted-foreground">{t('dashboard.empty.noDevicesDescription')}</p>
-        </div>
-      ) : null}
-    </PageContainer>
-  )
-}
-
-function DashboardSkeleton() {
-  const { t } = useTranslation()
-
-  return (
-    <PageContainer size="full" className="pb-8">
-      <div className="space-y-2">
-        <div className="h-8 w-48 animate-pulse rounded-md bg-muted" />
-        <div className="h-4 w-72 animate-pulse rounded-md bg-muted/70" />
-      </div>
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {Array.from({ length: 4 }).map((_, index) => (
-          <div
-            key={index}
-            className="h-32 animate-pulse rounded-xl border border-border/80 bg-card dark:border-[#242424] dark:bg-[#111111]"
+      <Tabs value={platform} onValueChange={(next) => {
+        if (!lockedPlatform && isPlatform(next)) void navigate({ to: '/dashboard', search: { platform: next } })
+      }}>
+        {!lockedPlatform && (
+          <ManagementTabs
+            label={t('dashboard.title')}
+            tabs={[
+              { value: 'android', label: 'Android', icon: Smartphone },
+              { value: 'windows', label: 'Windows', icon: Monitor },
+            ]}
           />
-        ))}
-      </div>
-      <div className="grid gap-6 xl:grid-cols-5">
-        <div className="h-72 animate-pulse rounded-xl border border-border/80 bg-card dark:border-[#242424] dark:bg-[#111111] xl:col-span-3" />
-        <div className="h-72 animate-pulse rounded-xl border border-border/80 bg-card dark:border-[#242424] dark:bg-[#111111] xl:col-span-2" />
-      </div>
-      <div className="grid gap-6 lg:grid-cols-2">
-        {Array.from({ length: 2 }).map((_, index) => (
-          <div
-            key={index}
-            className="h-64 animate-pulse rounded-xl border border-border/80 bg-card dark:border-[#242424] dark:bg-[#111111]"
-          />
-        ))}
-      </div>
-      <p className="sr-only">{t('dashboard.loading')}</p>
+        )}
+        <TabsContent key={platform} value={platform} className="min-w-0 space-y-4">
+          {overview.isLoading ? (
+            <div role="status" className="space-y-4 motion-safe:animate-pulse">
+              <span className="sr-only">{t('dashboard.loading')}</span>
+              <div className="h-52 rounded-xl border bg-card" />
+              <div className="h-72 rounded-xl border bg-card" />
+            </div>
+          ) : empty ? (
+            <section className={dashboardPanelClass}>
+              <div className="flex flex-col items-center gap-3 px-5 py-12 text-center">
+                {platform === 'windows'
+                  ? <Monitor className="size-8 text-muted-foreground" />
+                  : <Smartphone className="size-8 text-muted-foreground" />}
+                <h2 className="font-semibold">{t('dashboard.empty.noDevicesTitle')}</h2>
+                {canMutate && <p className="text-muted-foreground">{t('dashboard.empty.noDevicesDescription')}</p>}
+                <Button nativeButton={false} variant="outline" render={<Link to="/devices" search={{ platform }} />}>
+                  {t('dashboard.alerts.viewDevices')}
+                </Button>
+              </div>
+            </section>
+          ) : (
+            <>
+              {(unavailable || partial) && (
+                <div className={dashboardPanelClass}>
+                  <DashboardAlerts
+                    message={t(unavailable ? 'dashboard.errorDescription'
+                      : limited ? 'dashboard.limitedWindows' : 'dashboard.partialData.title')}
+                    onRetry={() => void overview.refetch()} busy={overview.isFetching}
+                  />
+                </div>
+              )}
+              {!unavailable && metrics && metrics.total > 0 && (
+                <DashboardOverviewRow metrics={metrics} platform={platform} limited={limited} />
+              )}
+              <DashboardAttentionDevices query={attention} platform={platform} />
+              {platform === 'windows' && <DashboardAppVersionMismatches query={versions} />}
+              {!unavailable && summary && <DashboardEnrollmentTrend monthly={summary.devicesEnrolledMonthly} />}
+            </>
+          )}
+        </TabsContent>
+      </Tabs>
     </PageContainer>
   )
 }

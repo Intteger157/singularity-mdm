@@ -62,6 +62,7 @@ export interface WindowsDeviceDto {
   uninstalledAt?: string
   configurationId?: number
   configurationName?: string
+  directProfiles?: DeviceView['directProfiles']
   enrollTime?: number
 }
 
@@ -116,6 +117,7 @@ function mapWindowsDeviceToView(raw: WindowsDeviceDto): DeviceView {
     platform: 'windows',
     configurationId: raw.configurationId ?? 0,
     configurationName: raw.configurationName || undefined,
+    directProfiles: raw.directProfiles,
     number: raw.hardwareId,
     hostname: raw.hostname || raw.hardwareId,
     description: modelLabel,

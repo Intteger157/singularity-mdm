@@ -347,7 +347,7 @@ export function DeviceActionsPanel({ device, platform = device.platform }: Devic
             const Icon = action.icon
             const label = t(action.labelKey)
             return (
-              <Card key={action.id} className="transition-colors hover:bg-muted/30">
+              <Card key={action.id} className="min-w-0 gap-2 border shadow-none ring-0 transition-colors hover:bg-muted/30">
                 <CardHeader className="pb-2">
                   <div className="flex items-center gap-2">
                     <div className="flex size-8 items-center justify-center rounded-md bg-muted">
@@ -356,7 +356,7 @@ export function DeviceActionsPanel({ device, platform = device.platform }: Devic
                     <CardTitle className="text-sm font-medium">{label}</CardTitle>
                   </div>
                 </CardHeader>
-                <CardContent className="pt-0">
+                <CardContent className="flex flex-1 flex-col justify-between pt-0">
                   <CardDescription className="text-xs">
                     {t('deviceDetail.actions.androidHint')}
                   </CardDescription>
@@ -364,7 +364,7 @@ export function DeviceActionsPanel({ device, platform = device.platform }: Devic
                     type="button"
                     size="sm"
                     variant={action.variant ?? 'outline'}
-                    className="mt-3 w-full"
+                    className="mt-4 w-full"
                     disabled={isPending}
                     onClick={() => handleAndroidAction(action)}
                   >
@@ -448,6 +448,14 @@ export function DeviceActionsPanel({ device, platform = device.platform }: Devic
     )
   }
 
+  if (!WINDOWS_ACTIONS.some(allowsAction)) {
+    return (
+      <p className="rounded-xl border bg-card p-6 text-center text-muted-foreground">
+        {t('deviceDetail.actions.noAccess')}
+      </p>
+    )
+  }
+
   return (
     <>
       <div className={ACTION_CARDS_GRID_CLASS}>
@@ -455,7 +463,7 @@ export function DeviceActionsPanel({ device, platform = device.platform }: Devic
           const Icon = action.icon
           const label = t(action.labelKey)
           return (
-            <Card key={action.id} className="transition-colors hover:bg-muted/30">
+            <Card key={action.id} className="min-w-0 gap-2 border shadow-none ring-0 transition-colors hover:bg-muted/30">
               <CardHeader className="pb-2">
                 <div className="flex items-center gap-2">
                   <div className="flex size-8 items-center justify-center rounded-md bg-muted">
@@ -464,7 +472,7 @@ export function DeviceActionsPanel({ device, platform = device.platform }: Devic
                   <CardTitle className="text-sm font-medium">{label}</CardTitle>
                 </div>
               </CardHeader>
-              <CardContent className="pt-0">
+              <CardContent className="flex flex-1 flex-col justify-between pt-0">
                 <CardDescription className="text-xs">
                   {t(action.descriptionKey ?? 'deviceDetail.actions.windowsHint')}
                 </CardDescription>
@@ -472,7 +480,7 @@ export function DeviceActionsPanel({ device, platform = device.platform }: Devic
                   type="button"
                   size="sm"
                   variant={action.variant ?? 'outline'}
-                  className="mt-3 w-full"
+                  className="mt-4 w-full"
                   disabled={windowsCommandMutation.isPending}
                   onClick={() => handleWindowsAction(action)}
                 >

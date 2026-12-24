@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import axios from 'axios'
-import { Loader2, Plus, Trash2, TriangleAlert, Upload } from 'lucide-react'
+import { FolderOpen, Loader2, TriangleAlert, Upload } from 'lucide-react'
 import { formatUploadBytes } from '@/features/windows/applications/utils/installer-upload'
 import {
   useDeleteStoredFileMutation,
@@ -12,15 +12,8 @@ import {
   useGlobalUploadStore,
 } from '@/features/upload/store/global-upload-store'
 import type { StoredFile } from '@/features/windows/files/types/stored-file'
-import {
-  WINDOWS_GRID_FILES,
-  WindowsDataList,
-  WindowsDataListBody,
-  WindowsDataListCell,
-  WindowsDataListHeader,
-  WindowsDataListPanel,
-  WindowsDataListRow,
-} from '@/features/windows/components/WindowsDataList'
+import { WindowsDataList } from '@/features/windows/components/WindowsDataList'
+import { formatWindowsTimestamp } from '@/features/windows/lib/format-windows-timestamp'
 import { Button } from '@/components/ui/button'
 import { ConfirmDeleteDialog } from '@/shared/components/ConfirmDeleteDialog'
 import { getWindowsApiErrorMessage } from '@/features/windows/applications/utils/app-catalog-errors'
@@ -28,19 +21,12 @@ import { usePermissions } from '@/features/auth/hooks/use-permissions'
 import { PageContainer, PageHeader } from '@/shared/layout/page-layout'
 import { toast } from 'sonner'
 
-function formatTimestamp(value: string): string {
-  const parsed = Date.parse(value)
-  if (Number.isNaN(parsed)) {
-    return '—'
-  }
-  return new Intl.DateTimeFormat(undefined, {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  }).format(parsed)
+function matchFile(file: StoredFile, query: string) {
+  return file.originalName.toLowerCase().includes(query) || file.sha256.toLowerCase().includes(query)
 }
 
 export function WindowsFilesPage() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const { canMutate } = usePermissions()
   const { data, isLoading, error, refetch } = useStoredFilesQuery()
   const deleteMutation = useDeleteStoredFileMutation()
@@ -122,7 +108,7 @@ export function WindowsFilesPage() {
               {isUploading ? (
                 <Loader2 className="size-4 animate-spin" />
               ) : (
-                <Plus className="size-4" />
+                <Upload className="size-4" />
               )}
               {t('windowsFiles.upload.button')}
             </Button>
@@ -130,71 +116,33 @@ export function WindowsFilesPage() {
         </div>
       </PageHeader>
 
-      {isLoading ? (
-        <WindowsDataListPanel className="flex items-center justify-center gap-2 py-12 text-sm text-muted-foreground">
-          <Loader2 className="size-4 animate-spin" />
-          {t('common.loading')}
-        </WindowsDataListPanel>
-      ) : error ? (
-        <WindowsDataListPanel className="space-y-3 py-12 text-center">
-          <p className="text-sm text-destructive">{t('windowsFiles.loadError')}</p>
-          <Button type="button" variant="outline" onClick={() => void refetch()}>
-            {t('common.retry')}
-          </Button>
-        </WindowsDataListPanel>
-      ) : !data?.length ? (
-        <WindowsDataListPanel className="flex flex-col items-center gap-3 py-16 text-center">
-          <Upload className="size-8 text-muted-foreground" />
-          <p className="text-sm text-muted-foreground">{t('windowsFiles.empty')}</p>
-        </WindowsDataListPanel>
-      ) : (
-        <WindowsDataList aria-label={t('windowsFiles.title')}>
-          <WindowsDataListHeader gridClass={WINDOWS_GRID_FILES}>
-            <WindowsDataListCell role="columnheader">{t('windowsFiles.columns.name')}</WindowsDataListCell>
-            <WindowsDataListCell role="columnheader">{t('windowsFiles.columns.size')}</WindowsDataListCell>
-            <WindowsDataListCell role="columnheader">{t('windowsFiles.columns.uploaded')}</WindowsDataListCell>
-            <WindowsDataListCell role="columnheader">{t('windowsFiles.columns.sha256')}</WindowsDataListCell>
-            {canMutate ? (
-              <WindowsDataListCell role="columnheader" className="text-right" aria-hidden>
-                {'\u00a0'}
-              </WindowsDataListCell>
-            ) : null}
-          </WindowsDataListHeader>
-
-          <WindowsDataListBody>
-            {data.map((file) => (
-              <WindowsDataListRow key={file.id} gridClass={WINDOWS_GRID_FILES}>
-                <WindowsDataListCell>
-                  <div className="truncate font-medium">{file.originalName}</div>
-                </WindowsDataListCell>
-                <WindowsDataListCell className="tabular-nums text-muted-foreground">
-                  {formatUploadBytes(file.sizeBytes)}
-                </WindowsDataListCell>
-                <WindowsDataListCell className="whitespace-nowrap text-muted-foreground">
-                  {formatTimestamp(file.uploadDate)}
-                </WindowsDataListCell>
-                <WindowsDataListCell>
-                  <span className="font-mono text-xs text-muted-foreground">{file.sha256.slice(0, 12)}…</span>
-                </WindowsDataListCell>
-                {canMutate ? (
-                  <WindowsDataListCell className="flex justify-end">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-sm"
-                      className="text-destructive hover:text-destructive"
-                      aria-label={t('windowsFiles.delete.title')}
-                      onClick={() => setDeleteTarget(file)}
-                    >
-                      <Trash2 className="size-4" />
-                    </Button>
-                  </WindowsDataListCell>
-                ) : null}
-              </WindowsDataListRow>
-            ))}
-          </WindowsDataListBody>
-        </WindowsDataList>
-      )}
+      <WindowsDataList
+        title={t('windowsFiles.title')}
+        icon={FolderOpen}
+        items={data}
+        isLoading={isLoading}
+        error={error}
+        errorLabel={t('windowsFiles.loadError')}
+        retry={() => void refetch()}
+        emptyLabel={t('windowsFiles.empty')}
+        searchPlaceholder={t('windowsFiles.searchPlaceholder')}
+        match={matchFile}
+        onDelete={canMutate ? setDeleteTarget : undefined}
+        columns={[
+          { label: t('windowsFiles.columns.name'), render: (file) => file.originalName },
+          { label: t('windowsFiles.columns.size'), compact: true, render: (file) => formatUploadBytes(file.sizeBytes) },
+          {
+            label: t('windowsFiles.columns.uploaded'),
+            compact: true,
+            render: (file) => formatWindowsTimestamp(file.uploadDate, i18n.language),
+          },
+          {
+            label: t('windowsFiles.columns.sha256'),
+            compact: true,
+            render: (file) => <span className="font-mono text-xs" title={file.sha256}>{file.sha256.slice(0, 12)}…</span>,
+          },
+        ]}
+      />
 
       <ConfirmDeleteDialog
         open={deleteTarget != null}

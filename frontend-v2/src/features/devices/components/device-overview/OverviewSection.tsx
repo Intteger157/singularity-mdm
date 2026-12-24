@@ -52,7 +52,7 @@ export function OverviewFieldRow({
   copyValue,
 }: OverviewFieldRowProps) {
   return (
-    <div className="flex items-start justify-between gap-4 border-b border-border/50 py-3 last:border-b-0 dark:border-[#242424]/80">
+    <div className="flex items-start justify-between gap-4 border-b border-border/50 py-3 last:border-b-0">
       <div className="min-w-0 flex-1">
         <p className="text-xs text-muted-foreground">{label}</p>
         <div
@@ -97,7 +97,7 @@ export function OverviewTelemetry({
         : 'bg-violet-500/70'
 
   return (
-    <div className="border-b border-border/50 py-3 last:border-b-0 dark:border-[#242424]/80">
+    <div className="border-b border-border/50 py-3 last:border-b-0">
       <div className="mb-2 flex items-start justify-between gap-3">
         <div>
           <p className="text-xs text-muted-foreground">{label}</p>
@@ -141,7 +141,7 @@ export function OverviewStatusRow({
   action,
 }: OverviewStatusRowProps) {
   return (
-    <div className="border-b border-border/50 py-3 last:border-b-0 dark:border-[#242424]/80">
+    <div className="border-b border-border/50 py-3 last:border-b-0">
       <p className="text-xs text-muted-foreground">{label}</p>
       <div className="mt-1.5 flex items-start justify-between gap-3">
         <div className="flex min-w-0 items-start gap-2">

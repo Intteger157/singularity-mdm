@@ -50,6 +50,8 @@ export function ConfigurationFileDialog({
   const fileInputRef = useRef<HTMLInputElement>(null)
   const { data: limitData } = useFileStorageLimitQuery(open)
 
+  const [fileStatus, setFileStatus] = useState<'loading' | 'ready' | 'error'>('loading')
+  const [retry, setRetry] = useState(0)
   const [serverFiles, setServerFiles] = useState<FileEntry[]>([])
   const [selectedFileId, setSelectedFileId] = useState<number>(CREATE_NEW_ID)
   const [uploadDraft, setUploadDraft] = useState<FileEntry>({ external: false, replaceVariables: false })
@@ -82,6 +84,7 @@ export function ConfigurationFileDialog({
     }
 
     let cancelled = false
+    setFileStatus('loading')
 
     void fetchFiles().then((files) => {
       if (cancelled) {
@@ -94,12 +97,13 @@ export function ConfigurationFileDialog({
           (!usedFileIds.has(file.id) || configFile?.fileId === file.id)
       )
       setServerFiles(filtered)
+      setFileStatus('ready')
+      setOverridePath(configFile?.overridePath === true)
+      setRemoveFromDevice(configFile?.remove === true)
 
       if (configFile?.fileId) {
         setSelectedFileId(configFile.fileId)
         setDevicePath(configFile.path ?? '')
-        setOverridePath(configFile.overridePath === true)
-        setRemoveFromDevice(configFile.remove === true)
       } else if (filtered.length > 0) {
         setSelectedFileId(filtered[0].id ?? CREATE_NEW_ID)
         setDevicePath(filtered[0].devicePath ?? '')
@@ -111,12 +115,14 @@ export function ConfigurationFileDialog({
       setUploadDraft({ external: false, replaceVariables: false })
       setUploadProgress(null)
       setError(undefined)
+    }).catch(() => {
+      if (!cancelled) setFileStatus('error')
     })
 
     return () => {
       cancelled = true
     }
-  }, [open, configFile, usedFileIds])
+  }, [open, configFile, usedFileIds, retry])
 
   const isCreateNew = selectedFileId === CREATE_NEW_ID
 
@@ -243,7 +249,7 @@ export function ConfigurationFileDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto wrap-anywhere sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>
             {configFile
@@ -253,143 +259,155 @@ export function ConfigurationFileDialog({
           <DialogDescription>{t('configurations.editor.files.dialogDescription')}</DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-4">
-          <FormSelect
-            id="config-file-select"
-            label={t('configurations.editor.files.selectFile')}
-            value={selectedFileId}
-            onChange={handleFileSelectChange}
-            options={selectOptions}
-          />
+        {fileStatus === 'loading' ? (
+          <p role="status">{t('common.loading')}</p>
+        ) : fileStatus === 'error' ? (
+          <div role="alert" className="space-y-2">
+            <p className="text-destructive">{t('common.loadError')}</p>
+            <Button type="button" variant="outline" onClick={() => setRetry((value) => value + 1)}>
+              {t('common.retry')}
+            </Button>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            <FormSelect
+              id="config-file-select"
+              label={t('configurations.editor.files.selectFile')}
+              value={selectedFileId}
+              onChange={handleFileSelectChange}
+              options={selectOptions}
+            />
 
-          {isCreateNew ? (
-            <>
-              <BoolField
-                id="file-external"
-                label={t('files.form.external')}
-                checked={uploadDraft.external === true}
-                onCheckedChange={(checked) =>
-                  setUploadDraft((prev) => ({ ...prev, external: checked }))
-                }
-              />
-
-              {!uploadDraft.external && (
-                <div className="space-y-2">
-                  <Label>{t('files.form.file')}</Label>
-                  <Input
-                    ref={fileInputRef}
-                    type="file"
-                    disabled={loading}
-                    onChange={(e) => void handleUpload(e.target.files)}
-                  />
-                  {availableSpaceHint ? (
-                    <p className="text-xs text-muted-foreground">{availableSpaceHint}</p>
-                  ) : null}
-                  {uploadProgress != null && (
-                    <Progress value={uploadProgress}>
-                      <ProgressTrack>
-                        <ProgressIndicator />
-                      </ProgressTrack>
-                      <ProgressValue />
-                    </Progress>
-                  )}
-                </div>
-              )}
-
-              {!uploadDraft.external && (
-                <div className="space-y-2">
-                  <Label htmlFor="file-path">{t('files.form.path')}</Label>
-                  <Input
-                    id="file-path"
-                    value={uploadDraft.filePath ?? ''}
-                    onChange={(e) =>
-                      setUploadDraft((prev) => ({ ...prev, filePath: e.target.value }))
-                    }
-                  />
-                </div>
-              )}
-
-              {uploadDraft.external && (
-                <div className="space-y-2">
-                  <Label htmlFor="external-url">{t('files.form.externalUrl')}</Label>
-                  <Input
-                    id="external-url"
-                    value={uploadDraft.externalUrl ?? ''}
-                    onChange={(e) =>
-                      setUploadDraft((prev) => ({ ...prev, externalUrl: e.target.value }))
-                    }
-                  />
-                </div>
-              )}
-
-              <div className="space-y-2">
-                <Label htmlFor="file-description">{t('files.form.description')}</Label>
-                <Input
-                  id="file-description"
-                  value={uploadDraft.description ?? ''}
-                  onChange={(e) =>
-                    setUploadDraft((prev) => ({ ...prev, description: e.target.value }))
+            {isCreateNew ? (
+              <>
+                <BoolField
+                  id="file-external"
+                  label={t('files.form.external')}
+                  checked={uploadDraft.external === true}
+                  onCheckedChange={(checked) =>
+                    setUploadDraft((prev) => ({ ...prev, external: checked }))
                   }
                 />
-              </div>
 
-              <div className="space-y-2">
-                <Label htmlFor="create-device-path">{t('configurations.editor.fileDevicePath')}</Label>
-                <Input
-                  id="create-device-path"
-                  value={devicePath}
-                  onChange={(e) => setDevicePath(e.target.value)}
-                />
-              </div>
+                {!uploadDraft.external && (
+                  <div className="space-y-2">
+                    <Label htmlFor="file-upload">{t('files.form.file')}</Label>
+                    <Input
+                      ref={fileInputRef}
+                      id="file-upload"
+                      type="file"
+                      disabled={loading}
+                      onChange={(e) => void handleUpload(e.target.files)}
+                    />
+                    {availableSpaceHint ? (
+                      <p className="text-xs text-muted-foreground">{availableSpaceHint}</p>
+                    ) : null}
+                    {uploadProgress != null && (
+                      <Progress value={uploadProgress}>
+                        <ProgressTrack>
+                          <ProgressIndicator />
+                        </ProgressTrack>
+                        <ProgressValue />
+                      </Progress>
+                    )}
+                  </div>
+                )}
 
-              <BoolField
-                id="replace-variables"
-                label={t('files.form.replaceVariables')}
-                hint={t('files.form.replaceVariablesHint')}
-                checked={uploadDraft.replaceVariables === true}
-                onCheckedChange={(checked) =>
-                  setUploadDraft((prev) => ({ ...prev, replaceVariables: checked }))
-                }
-              />
-            </>
-          ) : (
-            <>
-              <div className="space-y-2">
-                <Label htmlFor="device-path">{t('configurations.editor.fileDevicePath')}</Label>
-                <Input
-                  id="device-path"
-                  value={devicePath}
-                  disabled={Boolean(configFile?.fileId && !overridePath)}
-                  onChange={(e) => setDevicePath(e.target.value)}
-                />
-              </div>
+                {!uploadDraft.external && (
+                  <div className="space-y-2">
+                    <Label htmlFor="file-path">{t('files.form.path')}</Label>
+                    <Input
+                      id="file-path"
+                      value={uploadDraft.filePath ?? ''}
+                      onChange={(e) =>
+                        setUploadDraft((prev) => ({ ...prev, filePath: e.target.value }))
+                      }
+                    />
+                  </div>
+                )}
 
-              {configFile?.fileId != null && (
+                {uploadDraft.external && (
+                  <div className="space-y-2">
+                    <Label htmlFor="external-url">{t('files.form.externalUrl')}</Label>
+                    <Input
+                      id="external-url"
+                      value={uploadDraft.externalUrl ?? ''}
+                      onChange={(e) =>
+                        setUploadDraft((prev) => ({ ...prev, externalUrl: e.target.value }))
+                      }
+                    />
+                  </div>
+                )}
+
+                <div className="space-y-2">
+                  <Label htmlFor="file-description">{t('files.form.description')}</Label>
+                  <Input
+                    id="file-description"
+                    value={uploadDraft.description ?? ''}
+                    onChange={(e) =>
+                      setUploadDraft((prev) => ({ ...prev, description: e.target.value }))
+                    }
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="create-device-path">{t('configurations.editor.fileDevicePath')}</Label>
+                  <Input
+                    id="create-device-path"
+                    value={devicePath}
+                    onChange={(e) => setDevicePath(e.target.value)}
+                  />
+                </div>
+
                 <BoolField
-                  id="override-path"
-                  label={t('configurations.editor.files.overridePath')}
-                  checked={overridePath}
-                  onCheckedChange={setOverridePath}
+                  id="replace-variables"
+                  label={t('files.form.replaceVariables')}
+                  hint={t('files.form.replaceVariablesHint')}
+                  checked={uploadDraft.replaceVariables === true}
+                  onCheckedChange={(checked) =>
+                    setUploadDraft((prev) => ({ ...prev, replaceVariables: checked }))
+                  }
                 />
-              )}
+              </>
+            ) : (
+              <>
+                <div className="space-y-2">
+                  <Label htmlFor="device-path">{t('configurations.editor.fileDevicePath')}</Label>
+                  <Input
+                    id="device-path"
+                    value={devicePath}
+                    disabled={Boolean(configFile?.fileId && !overridePath)}
+                    onChange={(e) => setDevicePath(e.target.value)}
+                  />
+                </div>
 
-              <BoolField
-                id="file-remove"
-                label={t('configurations.editor.files.removeFromDevice')}
-                checked={removeFromDevice}
-                onCheckedChange={setRemoveFromDevice}
-              />
-            </>
-          )}
+                {configFile?.fileId != null && (
+                  <BoolField
+                    id="override-path"
+                    label={t('configurations.editor.files.overridePath')}
+                    checked={overridePath}
+                    onCheckedChange={setOverridePath}
+                  />
+                )}
 
-          {error ? <p className="text-sm text-destructive">{error}</p> : null}
-        </div>
+                <BoolField
+                  id="file-remove"
+                  label={t('configurations.editor.files.removeFromDevice')}
+                  checked={removeFromDevice}
+                  onCheckedChange={setRemoveFromDevice}
+                />
+              </>
+            )}
+
+            {error ? <p className="text-sm text-destructive">{error}</p> : null}
+          </div>
+        )}
 
         <DialogFooter>
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
             {t('common.cancel')}
           </Button>
-          <Button type="button" disabled={loading} onClick={() => void handleSave()}>
+          <Button type="button" disabled={loading || fileStatus !== 'ready'} onClick={() => void handleSave()}>
             {loading ? t('common.saving') : t('common.save')}
           </Button>
         </DialogFooter>
