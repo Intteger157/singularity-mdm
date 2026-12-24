@@ -175,12 +175,15 @@ func cancelPendingAppInstallCommandLogs(tx *gorm.DB, hardwareIDs []string, remov
 			continue
 		}
 
+		previousStatus := entry.Status
 		entry.Status = models.CommandLogStatusCanceled
 		if entry.Output == "" {
 			entry.Output = models.AppInstallCanceledMessage
 		}
 		entry.ExecutedAt = &now
-		if err := tx.Save(&entry).Error; err != nil {
+		if err := tx.Model(&entry).Where("status = ?", previousStatus).Updates(map[string]any{
+			"status": entry.Status, "output": entry.Output, "executed_at": entry.ExecutedAt,
+		}).Error; err != nil {
 			return err
 		}
 	}
@@ -201,26 +204,9 @@ func cancelDeviceAppStatuses(tx *gorm.DB, hardwareIDs []string, removedAppIDs []
 		deviceIDs = append(deviceIDs, device.ID)
 	}
 
-	var statuses []models.DeviceAppStatus
-	if err := tx.Where(
-		"device_id IN ? AND app_id IN ? AND status IN ?",
-		deviceIDs,
-		removedAppIDs,
-		[]string{
-			models.AppStatusPending,
-			models.AppStatusDownloading,
-			models.AppStatusInstalling,
-		},
-	).Find(&statuses).Error; err != nil {
-		return err
-	}
-
-	for _, status := range statuses {
-		status.Status = models.AppStatusCanceled
-		status.ErrorMessage = models.AppInstallCanceledMessage
-		if err := tx.Save(&status).Error; err != nil {
-			return err
-		}
-	}
-	return nil
+	// Test the state in the update itself so a concurrent success wins.
+	return tx.Model(&models.DeviceAppStatus{}).
+		Where("device_id IN ? AND app_id IN ? AND status IN ?", deviceIDs, removedAppIDs,
+			[]string{models.AppStatusPending, models.AppStatusDownloading, models.AppStatusInstalling}).
+		Updates(map[string]any{"status": models.AppStatusCanceled, "error_message": models.AppInstallCanceledMessage}).Error
 }

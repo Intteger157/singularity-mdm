@@ -7,10 +7,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gin-gonic/gin"
 	"github.com/Intteger157/singularity-mdm/server-windows/internal/db"
 	"github.com/Intteger157/singularity-mdm/server-windows/internal/models"
+	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 // AssignDeviceApp assigns one catalog app directly to a device.
@@ -218,22 +219,22 @@ func upsertDeviceAppStatus(deviceID, appID uint, status, errorMessage string, at
 		UpdatedAt:                 now,
 	}
 
-	var existing models.DeviceAppStatus
-	err := db.DB.Where("device_id = ? AND app_id = ?", deviceID, appID).First(&existing).Error
-	switch {
-	case errors.Is(err, gorm.ErrRecordNotFound):
-		return db.DB.Create(&record).Error
-	case err != nil:
-		return err
-	default:
-		existing.Status = status
-		existing.ErrorMessage = record.ErrorMessage
-		if attemptedCatalogUpdatedAt != nil {
-			existing.AttemptedCatalogUpdatedAt = attemptedCatalogUpdatedAt
-		}
-		existing.UpdatedAt = now
-		return db.DB.Save(&existing).Error
+	columns := []string{"status", "error_message", "updated_at"}
+	if attemptedCatalogUpdatedAt != nil {
+		columns = append(columns, "attempted_catalog_updated_at")
 	}
+	conflict := clause.OnConflict{
+		Columns:   []clause.Column{{Name: "device_id"}, {Name: "app_id"}},
+		DoUpdates: clause.AssignmentColumns(columns),
+	}
+	// Older agents can send a late cancellation after a successful batch.
+	// Check the persisted result atomically, including concurrent callbacks.
+	if status == models.AppStatusCanceled {
+		conflict.Where = clause.Where{Exprs: []clause.Expression{
+			gorm.Expr("device_app_statuses.status NOT IN (?, ?)", models.AppStatusSuccess, models.AppStatusSkipped),
+		}}
+	}
+	return db.DB.Clauses(conflict).Create(&record).Error
 }
 
 func catalogUpdatedAtForDeviceApp(device models.WindowsDevice, appID uint) *time.Time {

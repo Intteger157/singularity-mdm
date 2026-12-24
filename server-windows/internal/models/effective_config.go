@@ -40,6 +40,7 @@ type RequiredApp struct {
 // EffectiveConfigResponse is the merged policy payload for one device.
 type EffectiveConfigResponse struct {
 	Payload          WindowsConfigProfilePayload `json:"payload"`
+	AssignedAppIDs   []uint                      `json:"assignedAppIds"`
 	RequiredApps     []RequiredApp               `json:"requiredApps"`
 	FileDeployments  []FileDeployment            `json:"fileDeployments"`
 	ProfileID        uint                        `json:"profileId,omitempty"`

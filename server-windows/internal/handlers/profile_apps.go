@@ -9,6 +9,7 @@ import (
 
 	"github.com/Intteger157/singularity-mdm/server-windows/internal/db"
 	"github.com/Intteger157/singularity-mdm/server-windows/internal/models"
+	"github.com/Intteger157/singularity-mdm/server-windows/internal/softwareversion"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
@@ -240,7 +241,7 @@ func (h *WindowsHandler) GetDeviceAppStatuses(c *gin.Context) {
 		return
 	}
 
-	items, err := buildDeviceAppStatusList(device.ID, mergedApps)
+	items, err := buildDeviceAppStatusList(device, mergedApps)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to load app statuses"})
 		return
@@ -309,20 +310,18 @@ func (h *WindowsHandler) ReportDeviceAppStatus(c *gin.Context) {
 	c.Status(http.StatusOK)
 }
 
-func buildDeviceAppStatusList(deviceID uint, required []models.RequiredApp) ([]models.DeviceAppStatusJSON, error) {
+func buildDeviceAppStatusList(device models.WindowsDevice, required []models.RequiredApp) ([]models.DeviceAppStatusJSON, error) {
 	if len(required) == 0 {
 		return nil, nil
 	}
 
 	appIDs := make([]uint, 0, len(required))
-	appByID := make(map[uint]models.RequiredApp, len(required))
 	for _, app := range required {
 		appIDs = append(appIDs, app.ID)
-		appByID[app.ID] = app
 	}
 
 	var statuses []models.DeviceAppStatus
-	if err := db.DB.Where("device_id = ? AND app_id IN ?", deviceID, appIDs).Find(&statuses).Error; err != nil {
+	if err := db.DB.Where("device_id = ? AND app_id IN ?", device.ID, appIDs).Find(&statuses).Error; err != nil {
 		return nil, err
 	}
 
@@ -331,13 +330,28 @@ func buildDeviceAppStatusList(deviceID uint, required []models.RequiredApp) ([]m
 		statusByAppID[status.AppID] = status
 	}
 
+	installed := models.DecodeInstalledSoftwareRecords(device.InstalledSoftware)
 	items := make([]models.DeviceAppStatusJSON, 0, len(required))
 	for _, app := range required {
 		item := models.DeviceAppStatusJSON{
 			AppID:      app.ID,
 			AppName:    app.Name,
-			AppVersion: app.Version,
+			AppVersion: requiredAppPolicyVersion(app),
 			Status:     models.AppStatusPending,
+		}
+		if match := softwareversion.MatchDeployment(app.Name, installed); match != nil {
+			item.InstalledVersion = strings.TrimSpace(match.Version)
+			item.InventoryStatus = "present"
+			if item.InstalledVersion != "" && item.AppVersion != "" {
+				switch softwareversion.Compare(item.InstalledVersion, item.AppVersion) {
+				case -1:
+					item.InventoryStatus = "older"
+				case 1:
+					item.InventoryStatus = "newer"
+				default:
+					item.InventoryStatus = "current"
+				}
+			}
 		}
 		if status, ok := statusByAppID[app.ID]; ok && (status.AttemptedCatalogUpdatedAt == nil || app.UpdatedAt.Equal(*status.AttemptedCatalogUpdatedAt)) {
 			item.Status = status.Status

@@ -52,7 +52,7 @@ func (h *WindowsHandler) GetDeviceEffectiveConfig(c *gin.Context) {
 		)
 	}
 
-	if len(response.AppliedProfiles) == 0 && len(response.RequiredApps) == 0 && len(response.FileDeployments) == 0 {
+	if len(response.AppliedProfiles) == 0 && len(response.AssignedAppIDs) == 0 && len(response.FileDeployments) == 0 {
 		c.Status(http.StatusNoContent)
 		return
 	}
@@ -153,7 +153,13 @@ func buildEffectiveConfigForDevice(device models.WindowsDevice, includeCompleted
 		return models.EffectiveConfigResponse{}, err
 	}
 
+	// requiredApps is a work queue. Omission from that queue does not revoke an assignment.
+	assignedIDs := make([]uint, 0, len(mergedApps))
+	for _, app := range mergedApps {
+		assignedIDs = append(assignedIDs, app.ID)
+	}
 	response := models.EffectiveConfigResponse{
+		AssignedAppIDs:  assignedIDs,
 		Payload:         merged,
 		RequiredApps:    filteredApps,
 		FileDeployments: fileDeployments,

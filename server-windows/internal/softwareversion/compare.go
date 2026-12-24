@@ -82,6 +82,18 @@ const (
 
 // MatchInstalled finds the best inventory row for a managed app name.
 func MatchInstalled(appName string, installed []models.InstalledSoftwareRecord) *models.InstalledSoftwareRecord {
+	return matchInstalled(appName, installed, false)
+}
+
+// MatchDeployment only accepts exact names or a display name with a version
+// and optional architecture. A substring could be a different product.
+func MatchDeployment(appName string, installed []models.InstalledSoftwareRecord) *models.InstalledSoftwareRecord {
+	return matchInstalled(appName, installed, true)
+}
+
+var displaySuffix = regexp.MustCompile(`(?i)^(?:v?[0-9]+(?:[.][0-9]+)* *)?(?:[(](?:x64|x86|arm64|32-bit|64-bit)[)])?$`)
+
+func matchInstalled(appName string, installed []models.InstalledSoftwareRecord, strict bool) *models.InstalledSoftwareRecord {
 	targetName := strings.ToLower(strings.TrimSpace(appName))
 	if targetName == "" {
 		return nil
@@ -99,6 +111,10 @@ func MatchInstalled(appName string, installed []models.InstalledSoftwareRecord) 
 
 		isExact := itemName == targetName
 		isPartial := strings.Contains(itemName, targetName)
+		if strict {
+			suffix, ok := strings.CutPrefix(itemName, targetName+" ")
+			isPartial = ok && displaySuffix.MatchString(strings.TrimSpace(suffix))
+		}
 		if !isExact && !isPartial {
 			continue
 		}
