@@ -85,6 +85,8 @@ export interface DeviceAppStatusItem {
   appId: number
   appName: string
   appVersion: string
+  installedVersion?: string
+  inventoryStatus?: 'current' | 'newer' | 'older' | 'present'
   status: AppDeploymentStatus
   errorMessage?: string
   updatedAt?: string

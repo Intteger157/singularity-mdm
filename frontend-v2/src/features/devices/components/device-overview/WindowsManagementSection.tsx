@@ -3,10 +3,7 @@ import { Package, Shield } from 'lucide-react'
 import { useWindowsDeviceEffectiveConfigQuery } from '@/features/windows/configurations/hooks/use-windows-config-profiles'
 import type { WindowsConfigProfilePayload } from '@/features/windows/configurations/types/config-profile'
 import { useDeviceAppStatusesQuery } from '@/features/windows/applications/hooks/use-windows-software-apps'
-import {
-  appDeploymentStatusBadgeClassName,
-  appDeploymentStatusBadgeVariant,
-} from '@/features/windows/applications/utils/app-deployment-status'
+import { WindowsAppDeploymentRow } from '../WindowsAppDeploymentRow'
 import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
 import type { TFunction } from 'i18next'
@@ -108,17 +105,8 @@ export function WindowsManagementSection({ hardwareId }: WindowsManagementSectio
         ) : (
           <ul className="space-y-2">
             {deploymentItems.map((item) => (
-              <li
-                key={item.appId}
-                className="flex items-center justify-between gap-3 rounded-md border border-border/50 px-3 py-2 text-sm"
-              >
-                <span className="min-w-0 truncate font-medium">{item.appName}</span>
-                <Badge
-                  variant={appDeploymentStatusBadgeVariant(item.status)}
-                  className={appDeploymentStatusBadgeClassName(item.status)}
-                >
-                  {t(`deviceDetail.appDeployments.status.${item.status}`)}
-                </Badge>
+              <li key={item.appId} className="rounded-md border border-border/50 px-3 py-2">
+                <WindowsAppDeploymentRow item={item} />
               </li>
             ))}
           </ul>

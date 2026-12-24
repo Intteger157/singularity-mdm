@@ -1,4 +1,4 @@
-import type { AppDeploymentStatus } from '@/features/windows/applications/types/software-app'
+import type { AppDeploymentStatus, DeviceAppStatusItem } from '@/features/windows/applications/types/software-app'
 
 export function appDeploymentStatusBadgeVariant(
   status: AppDeploymentStatus,
@@ -42,4 +42,12 @@ export function appDeploymentStatusBadgeClassName(status: AppDeploymentStatus): 
 
 export function isAppDeploymentInProgress(status: AppDeploymentStatus): boolean {
   return status === 'Pending' || status === 'Downloading' || status === 'Installing'
+}
+
+// Inventory describes the machine, while the last attempt may belong to a drained queue.
+export function deploymentSummary(item: DeviceAppStatusItem) {
+  const installed = Boolean(item.inventoryStatus)
+  const showAttempt = !installed || isAppDeploymentInProgress(item.status)
+    || item.status === 'Failed' || item.status === 'Timeout'
+  return { installed, showAttempt }
 }
